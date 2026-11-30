@@ -1,4 +1,76 @@
-# ![freqtrade](https://raw.githubusercontent.com/freqtrade/freqtrade/develop/docs/assets/freqtrade_poweredby.svg)
+# FreqDeck
+
+![FreqDeck — self-hosted setup for Freqtrade](freqdeck/banner.svg)
+
+[![FreqDeck checks](https://github.com/dan-tech-academy/freqdeck/actions/workflows/freqdeck.yml/badge.svg)](https://github.com/dan-tech-academy/freqdeck/actions/workflows/freqdeck.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+
+FreqDeck is a fork of [Freqtrade](https://github.com/freqtrade/freqtrade) for running a trading bot on your own Ubuntu VPS. It adds an installer and a lightweight setup wizard. Freqtrade still executes every order, manages Telegram trade notifications, and provides the official FreqUI dashboard and backtester.
+
+[Install](#install) · [Set up the bot](#set-up-the-bot) · [Backtest](#backtest) · [Screenshots](#screenshots) · [Operate and troubleshoot](#operate-and-troubleshoot) · [Upstream Freqtrade](#upstream-freqtrade)
+
+## Install
+
+On an Ubuntu VPS with Git and Python 3, clone this repository and run the installer:
+
+```sh
+git clone https://github.com/dan-tech-academy/freqdeck.git
+cd freqdeck
+./install.sh --domain bot.example.com
+```
+
+Point the domain at the VPS before installing. Allow TCP ports **80, 443, and 8443** in the VPS provider's firewall. Caddy obtains a certificate and serves the wizard at `https://bot.example.com/setup/`, trading FreqUI at `https://bot.example.com/`, and backtesting FreqUI at `https://bot.example.com:8443/`. The installer adds rules if UFW is already enabled, but Docker-published ports can bypass UFW. Use the provider firewall to limit access where possible.
+
+Without a domain, prefer loopback over public HTTP:
+
+```sh
+./install.sh --local
+# Run this from your personal computer:
+ssh -N -L 8080:127.0.0.1:8080 -L 8082:127.0.0.1:8082 ubuntu@VPS_IP
+```
+
+Open `http://127.0.0.1:8080/setup/` through the tunnel. For direct IP access, use `./install.sh --host VPS_IP` (unencrypted; do not use for real credentials). In HTTP mode, `--port` and `--backtest-port` override 8080 and 8082. The installer installs Docker and Docker Compose if missing and prints the URLs, a **wizard admin password**, and a **separate FreqUI password** for username `freqdeck`.
+
+## Set up the bot
+
+1. Sign in to `/setup/` using the wizard password. Choose Binance, OKX, or Bybit spot; enter one or more USDT pairs, choose a bundled strategy, then set stake size and the maximum number of open trades.
+2. Leave **Dry-run** selected while evaluating the bot. It uses real market data and simulated orders, with no private keys needed. To select live mode you must provide the exchange credentials (including the OKX passphrase) and type `LIVE`. Disable withdrawal permission and restrict API keys to the VPS IP if supported. FreqDeck cannot verify exchange-side key permissions.
+3. Optionally create a dedicated bot with [@BotFather](https://t.me/BotFather), send it `/start`, then **Detect chats** and copy the right chat ID. **Send a test** before saving. A private chat can receive alerts and issue Freqtrade commands; groups only receive alerts. If Telegram already has a poller/webhook for the token, use a fresh token or supply the chat ID manually. The wizard sends a realized PnL summary for the previous UTC day and an API-down alert after four missed checks (about two minutes). It cannot alert if the entire VPS or manager is down.
+4. Open the trade dashboard and click **Login**. Use the FreqUI credentials, then use FreqUI to start the bot and review open trades, history, PnL, and logs. The bot boots **stopped**, including after updates or a VPS restart. Before reconfiguring a live bot, resolve open positions and stop it in FreqUI; do not assume stopping or editing the configuration closes positions.
+
+The drawdown setting uses Freqtrade's native **MaxDrawdown** equity protection. It looks back seven days at closed trades and locks new entries for up to 24 hours if drawdown exceeds the chosen percentage. It does not liquidate positions or guarantee a loss limit.
+
+## Backtest
+
+Open the separate **Backtest** URL and sign in with the same FreqUI credentials. In **Download data**, select the configured exchange, spot pairs, and the **15m** timeframe. Download enough candles to cover your test plus at least three extra days for strategy warmup. Once the download finishes, open **Backtest**, choose a date range, strategy, and **Enable protections** to simulate the drawdown lock, then start the run. FreqUI shows the results and saves run history. This service never receives live exchange credentials and uses its own data volume.
+
+Backtests do not predict future performance. These bundled strategies are examples, not investment recommendations.
+
+## Screenshots
+
+Screenshots from the running Docker Compose stack with OKX public market data and no live trades. The sample run used EMA crossover on BTC/USDT and ETH/USDT at 15 minutes and returned **29 simulated trades, −10.36 USDT**:
+
+| Wizard sign-in | Trading setup |
+| --- | --- |
+| ![Wizard sign-in](freqdeck/screenshots/setup-login.png) | ![Trading setup](freqdeck/screenshots/setup-trading.png) |
+| **Telegram setup** | **Setup complete** |
+| ![Telegram setup](freqdeck/screenshots/setup-telegram.png) | ![Setup complete in dry-run mode](freqdeck/screenshots/setup-ready.png) |
+| **Native trade screen** | **Native PnL dashboard** |
+| ![Native FreqUI trade screen in dry-run mode](freqdeck/screenshots/frequi-trade.png) | ![Native FreqUI profit dashboard](freqdeck/screenshots/frequi-dashboard.png) |
+| **Native backtest results** | |
+| ![Native FreqUI backtest results](freqdeck/screenshots/frequi-backtest.png) | |
+
+## Operate and troubleshoot
+
+- Run `./install.sh` again to rebuild or reprint the URLs and existing passwords. Keep `freqdeck/.env` private. It contains the encryption key and credentials and is ignored by Git. Back up this file **separately** from the encrypted settings volume; losing the key makes existing settings unreadable.
+- The wizard writes authenticated encrypted settings to a Docker volume. Each Freqtrade container generates its own `config.json` in memory-backed storage and restarts when settings change. Freqtrade's trade database is isolated by exchange and by live/dry mode. Do not use `docker compose down -v` unless you intend to delete the settings, trade records, and backtests.
+- Inspect logs with `docker logs freqdeck-trade-1` and `docker logs freqdeck-backtest-1`. If a venue is blocked in your VPS region, choose a locally supported exchange; do not work around exchange restrictions.
+- The stack uses the official `freqtradeorg/freqtrade:2026.10` image with its bundled FreqUI. If Docker Hub is rate-limited, use a trusted pull-through registry and supply the replacement image with the `FREQTRADE_IMAGE` environment variable.
+- To run the FreqDeck tests locally: `python -m pip install -r freqdeck/requirements.in pytest` and `python -m pytest -q freqdeck/tests`.
+
+## Upstream Freqtrade
+
+![Freqtrade](https://raw.githubusercontent.com/freqtrade/freqtrade/develop/docs/assets/freqtrade_poweredby.svg)
 
 [![Freqtrade CI](https://github.com/freqtrade/freqtrade/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/freqtrade/freqtrade/actions/workflows/ci.yml)
 [![DOI](https://joss.theoj.org/papers/10.21105/joss.04864/status.svg)](https://doi.org/10.21105/joss.04864)

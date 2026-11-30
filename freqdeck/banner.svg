@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="192" viewBox="0 0 900 192" role="img" aria-labelledby="title">
+  <title id="title">FreqDeck — a setup wizard for self-hosting Freqtrade</title>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#202e43"/>
+      <stop offset="1" stop-color="#10131b"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="192" rx="18" fill="url(#bg)"/>
+  <rect x="47" y="44" width="48" height="48" rx="10" fill="#66e2ba"/>
+  <path d="m62 78 18-18m-14 0h14v14" fill="none" stroke="#112622" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="111" y="81" fill="#eff3fa" font-family="system-ui,sans-serif" font-size="42" font-weight="750">FreqDeck</text>
+  <text x="47" y="132" fill="#aab4c8" font-family="system-ui,sans-serif" font-size="20">A lightweight setup wizard for self-hosted Freqtrade.</text>
+  <path d="M650 145h204M650 112h204M650 79h204M650 46h204" stroke="#30384a"/>
+  <path d="m654 133 37-19 32 9 35-43 29 16 40-43 24 5" fill="none" stroke="#66e2ba" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
