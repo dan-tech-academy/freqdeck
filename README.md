@@ -21,15 +21,15 @@ cd freqdeck
 
 Point the domain at the VPS before installing. Allow TCP ports **80, 443, and 8443** in the VPS provider's firewall. Caddy obtains a certificate and serves the wizard at `https://bot.example.com/setup/`, trading FreqUI at `https://bot.example.com/`, and backtesting FreqUI at `https://bot.example.com:8443/`. The installer adds rules if UFW is already enabled, but Docker-published ports can bypass UFW. Use the provider firewall to limit access where possible.
 
-Without a domain, prefer loopback over public HTTP:
+Without a domain, the installer binds to loopback by default and prints the SSH tunnel command:
 
 ```sh
-./install.sh --local
+./install.sh
 # Run this from your personal computer:
 ssh -N -L 8080:127.0.0.1:8080 -L 8082:127.0.0.1:8082 ubuntu@VPS_IP
 ```
 
-Open `http://127.0.0.1:8080/setup/` through the tunnel. For direct IP access, use `./install.sh --host VPS_IP` (unencrypted; do not use for real credentials). In HTTP mode, `--port` and `--backtest-port` override 8080 and 8082. The installer installs Docker and Docker Compose if missing and prints the URLs, a **wizard admin password**, and a **separate FreqUI password** for username `freqdeck`.
+Open `http://127.0.0.1:8080/setup/` through the tunnel. For direct unencrypted IP access, explicitly opt in with `./install.sh --public-http --host VPS_IP` on each run; do not use it for real credentials. In HTTP mode, `--port` and `--backtest-port` override 8080 and 8082. The installer installs Docker and Docker Compose if missing and prints the URLs, a **wizard admin password**, and a **separate FreqUI password** for username `freqdeck`.
 
 ## Set up the bot
 

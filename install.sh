@@ -6,10 +6,10 @@ env_file="$root/freqdeck/.env"
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Usage: ./install.sh [--domain bot.example.com | --host VPS_IP | --local]' \
+  printf '%s\n' 'Usage: ./install.sh [--domain bot.example.com | --local | --public-http [--host VPS_IP]]' \
     '                    [--port 8080] [--backtest-port 8082]' \
     'With a domain, HTTPS uses ports 80, 443, and 8443; point DNS at the VPS first.' \
-    '--local binds HTTP to loopback for SSH tunneling.'
+    'Default: bind HTTP to loopback for SSH tunneling. --public-http exposes unencrypted HTTP.'
 }
 
 [[ -f /etc/os-release ]] || die "The installer requires Ubuntu."
@@ -19,19 +19,21 @@ usage() {
 
 DECK_DOMAIN=
 DECK_HOST=
-DECK_BIND=0.0.0.0
 DECK_PORT=8080
 BACKTEST_PORT=8082
 if [[ -f "$env_file" ]]; then
   # shellcheck source=/dev/null
   . "$env_file"
 fi
+public_http=false
+explicit_host=false
 
 while (($#)); do
   case "$1" in
-    --domain) (($# > 1)) || die "Missing domain."; DECK_DOMAIN="$2"; DECK_BIND=0.0.0.0; shift ;;
-    --host) (($# > 1)) || die "Missing host."; DECK_HOST="$2"; DECK_DOMAIN=; DECK_BIND=0.0.0.0; shift ;;
-    --local) DECK_DOMAIN=; DECK_HOST=127.0.0.1; DECK_BIND=127.0.0.1 ;;
+    --domain) (($# > 1)) || die "Missing domain."; DECK_DOMAIN="$2"; public_http=false; shift ;;
+    --host) (($# > 1)) || die "Missing host."; DECK_HOST="$2"; explicit_host=true; shift ;;
+    --local) DECK_DOMAIN=; public_http=false ;;
+    --public-http) DECK_DOMAIN=; public_http=true ;;
     --port) (($# > 1)) || die "Missing port."; DECK_PORT="$2"; shift ;;
     --backtest-port) (($# > 1)) || die "Missing backtest port."; BACKTEST_PORT="$2"; shift ;;
     --help|-h) usage; exit 0 ;;
@@ -39,6 +41,9 @@ while (($#)); do
   esac
   shift
 done
+if $explicit_host && ! $public_http; then
+  die "--host requires --public-http. Use --domain for public HTTPS."
+fi
 
 for port in "$DECK_PORT" "$BACKTEST_PORT"; do
   if ! [[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] || ((port > 65535)); then
@@ -49,13 +54,21 @@ done
 if [[ -n "$DECK_DOMAIN" ]]; then
   [[ "$DECK_DOMAIN" =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$ ]] || die "Enter a DNS name without a scheme or port."
   DECK_TLS=true
+  DECK_BIND=0.0.0.0
   mode=https
   dashboard_url="https://$DECK_DOMAIN"
   BACKTEST_URL="https://$DECK_DOMAIN:8443"
-elif [[ -z "$DECK_HOST" ]]; then
-  DECK_HOST="$(hostname -I | awk '{print $1}')"
-fi
-if [[ -z "$DECK_DOMAIN" ]]; then
+else
+  if $public_http; then
+    DECK_BIND=0.0.0.0
+    if ! $explicit_host; then
+      DECK_HOST="$(hostname -I | awk '{print $1}')"
+    fi
+    printf '%s\n' 'WARNING: Public HTTP exposes passwords and session cookies. Use --domain or an SSH tunnel for real credentials.' >&2
+  else
+    DECK_BIND=127.0.0.1
+    DECK_HOST=127.0.0.1
+  fi
   [[ "$DECK_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || die "Use --host to specify the VPS DNS name or IPv4 address."
   DECK_TLS=false
   mode=http
@@ -126,6 +139,7 @@ fi
 . "$env_file"
 printf '\nSetup: %s/setup/\nDashboard: %s/\nBacktest: %s/\n' "$dashboard_url" "$dashboard_url" "$BACKTEST_URL"
 printf 'Admin password: %s\nFreqUI username: freqdeck\nFreqUI password: %s\n' "$DECK_ADMIN_PASSWORD" "$FT_API_PASSWORD"
-if [[ "$DECK_TLS" == false ]]; then
-  printf '%s\n' 'HTTP is not encrypted. Use --domain or an SSH tunnel before entering real credentials.'
+if [[ "$DECK_BIND" == 127.0.0.1 ]]; then
+  printf '\nFrom your computer, open an SSH tunnel:\n  ssh -N -L %s:127.0.0.1:%s -L %s:127.0.0.1:%s %s@VPS_IP\n' \
+    "$DECK_PORT" "$DECK_PORT" "$BACKTEST_PORT" "$BACKTEST_PORT" "${SUDO_USER:-${USER:-ubuntu}}"
 fi
