@@ -72,6 +72,7 @@ def create_app(  # noqa: C901
 ) -> FastAPI:
     config_file = data_dir / "settings.enc"
     login_failures: dict[str, tuple[int, float]] = {}
+    settings_lock = asyncio.Lock()
 
     def get_settings():
         return Settings.model_validate(read_config(config_file, encryption_key) or {})
@@ -224,6 +225,9 @@ def create_app(  # noqa: C901
         try:
             updated = update_trading(current, values)
             markets_checked = await asyncio.to_thread(check_exchange_pairs, updated)
+            async with settings_lock:
+                current = get_settings()
+                save_settings(update_trading(current, values))
         except ValueError as exc:
             safe = {
                 key: values[key]
@@ -239,7 +243,6 @@ def create_app(  # noqa: C901
                 if key in values
             }
             return trading_page(request, current, 422, error=validation_error(exc), values=safe)
-        save_settings(updated)
         return redirect("telegram?saved=1" if markets_checked else "telegram?saved=unverified")
 
     @app.get("/setup/telegram")
@@ -268,21 +271,22 @@ def create_app(  # noqa: C901
         enable = values.get("action") != "disable"
         token = values.get("telegram_token", "").strip() or current.telegram_token
         chat_id = values.get("telegram_chat_id", "").strip()
+        changes = {
+            "telegram_token": token if enable else "",
+            "telegram_chat_id": chat_id if enable else "",
+            "revision": uuid.uuid4().hex,
+        }
         try:
             if enable and not (token and chat_id):
                 raise ValueError("Enter a bot token and a chat ID, or skip this step.")
-            updated = Settings.model_validate(
-                current.model_dump()
-                | {
-                    "telegram_token": token if enable else "",
-                    "telegram_chat_id": chat_id if enable else "",
-                    "revision": uuid.uuid4().hex,
-                }
-            )
+            Settings.model_validate(current.model_dump() | changes)
             if enable:
                 client = request.app.state.http
                 await telegram_call(client, token, "getMe", {})
                 await send_message(client, token, chat_id, TELEGRAM_TEST)
+            async with settings_lock:
+                current = get_settings()
+                save_settings(Settings.model_validate(current.model_dump() | changes))
         except (ValueError, TelegramError) as exc:
             return render(
                 request,
@@ -293,7 +297,6 @@ def create_app(  # noqa: C901
                 chat_id=chat_id,
                 error=str(exc) if isinstance(exc, TelegramError) else validation_error(exc),
             )
-        save_settings(updated)
         return redirect("ready")
 
     @app.post("/setup/telegram/{action}")

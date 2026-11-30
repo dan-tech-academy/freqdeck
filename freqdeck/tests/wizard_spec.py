@@ -1,5 +1,8 @@
 # ruff: noqa: S101, S105, S106
+import asyncio
 import re
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import ccxt
 import httpx
@@ -257,3 +260,60 @@ def test_telegram_save_rejects_invalid_connection(browser, failed_method):
     assert telegram_token not in response.text
     assert calls == (["getMe"] if failed_method == "getMe" else ["getMe", "sendMessage"])
     assert file.read_bytes() == before
+
+
+@pytest.mark.parametrize("slow_section", ["trading", "telegram"])
+def test_overlapping_wizard_saves_preserve_both_sections(browser, monkeypatch, slow_section):
+    client, file, key = browser
+    csrf_token = login(client)
+    assert client.post("/setup/trading", data=trading_fields(csrf_token)).status_code == 303
+    verification_started = Event()
+    resume_verification = Event()
+
+    def pause_verification():
+        verification_started.set()
+        assert resume_verification.wait(timeout=5)
+
+    load_markets = ccxt.okx.load_markets
+
+    def exchange_markets(exchange):
+        if slow_section == "trading":
+            pause_verification()
+        return load_markets(exchange)
+
+    async def telegram_api(request):
+        if slow_section == "telegram" and request.url.path.endswith("/getMe"):
+            await asyncio.to_thread(pause_verification)
+        return httpx.Response(200, json={"ok": True, "result": {}})
+
+    monkeypatch.setattr(ccxt.okx, "load_markets", exchange_markets)
+    telegram_token = "123456:" + "a" * 35
+    data = {
+        "trading": trading_fields(csrf_token, stake="100"),
+        "telegram": {
+            "csrf": csrf_token,
+            "telegram_token": telegram_token,
+            "telegram_chat_id": "789",
+        },
+    }
+    fast_section = "telegram" if slow_section == "trading" else "trading"
+    with (
+        client.portal.wrap_async_context_manager(
+            httpx.AsyncClient(transport=httpx.MockTransport(telegram_api))
+        ) as mock,
+        ThreadPoolExecutor(max_workers=1) as worker,
+    ):
+        client.app.state.http = mock
+        pending = worker.submit(client.post, f"/setup/{slow_section}", data=data[slow_section])
+        try:
+            assert verification_started.wait(timeout=5)
+            assert client.post(f"/setup/{fast_section}", data=data[fast_section]).status_code == 303
+        finally:
+            resume_verification.set()
+        assert pending.result(timeout=5).status_code == 303
+
+    settings = read_config(file, key)
+    assert settings["stake"] == "100"
+    assert settings["telegram_token"] == telegram_token
+    assert settings["telegram_chat_id"] == "789"
+    assert read_config(file.parent / "backtest" / "settings.enc", key)["stake"] == "100"
