@@ -12,7 +12,9 @@ from .telegram import TelegramError, send_message
 async def check_bot(client, settings: Settings, base_url: str, api_password: str, path: Path):
     state = read_json(path, {})
     if state.get("revision") != settings.revision:
-        state = {"revision": settings.revision}
+        state = {"revision": settings.revision} | (
+            {"summary": state["summary"]} if "summary" in state else {}
+        )
     auth = ("freqdeck", api_password)
     try:
         response = await client.get(f"{base_url}/show_config", auth=auth)

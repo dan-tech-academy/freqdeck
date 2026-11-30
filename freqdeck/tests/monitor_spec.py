@@ -38,6 +38,8 @@ def test_monitor_alerts_once_and_sends_daily_pnl_after_recovery(tmp_path):
             reachable = True
             for _ in range(2):
                 await check_bot(client, settings, "http://trade/api/v1", "api", path)
+            saved = settings.model_copy(update={"revision": "saved"})
+            await check_bot(client, saved, "http://trade/api/v1", "api", path)
 
     asyncio.run(simulate())
     assert len(texts) == 2
