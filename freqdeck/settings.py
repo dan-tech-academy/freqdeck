@@ -1,3 +1,5 @@
+import hashlib
+import json
 import re
 import uuid
 from decimal import Decimal
@@ -70,7 +72,7 @@ class Settings(BaseModel):
         return f"FreqDeck · {EXCHANGES[self.exchange]} · {mode}"
 
     def backtest_settings(self) -> dict:
-        return self.model_dump(mode="json") | {
+        data = self.model_dump(mode="json", exclude={"revision"}) | {
             "dry_run": True,
             "api_key": "",
             "api_secret": "",
@@ -78,6 +80,9 @@ class Settings(BaseModel):
             "telegram_token": "",
             "telegram_chat_id": "",
         }
+        relevant = self.config(api_password="", api_jwt="", ws_token="", backtest=True)
+        revision = hashlib.sha256(json.dumps(relevant, sort_keys=True).encode()).hexdigest()
+        return data | {"revision": revision}
 
     def config(
         self, *, api_password: str, api_jwt: str, ws_token: str, backtest: bool = False

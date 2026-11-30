@@ -178,6 +178,8 @@ def test_telegram_detect_test_save_and_disable(browser):
     client, file, key = browser
     csrf_token = login(client)
     assert client.post("/setup/trading", data=trading_fields(csrf_token)).status_code == 303
+    backtest_file = file.parent / "backtest" / "settings.enc"
+    backtest_before = backtest_file.read_bytes()
     telegram_token = "123456:" + "a" * 35
     calls = []
 
@@ -218,3 +220,9 @@ def test_telegram_detect_test_save_and_disable(browser):
         == 303
     )
     assert read_config(file, key)["telegram_token"] == ""
+    assert backtest_file.read_bytes() == backtest_before
+    assert (
+        client.post("/setup/trading", data=trading_fields(csrf_token, stake="100")).status_code
+        == 303
+    )
+    assert read_config(backtest_file, key)["stake"] == "100"

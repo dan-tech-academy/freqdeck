@@ -76,7 +76,11 @@ def create_app(  # noqa: C901
         return Settings.model_validate(read_config(config_file, encryption_key) or {})
 
     def save_settings(settings: Settings):
-        write_config(backtest_dir / "settings.enc", backtest_key, settings.backtest_settings())
+        backtest_file = backtest_dir / "settings.enc"
+        backtest = settings.backtest_settings()
+        previous = read_config(backtest_file, backtest_key)
+        if previous is None or previous.get("revision") != backtest["revision"]:
+            write_config(backtest_file, backtest_key, backtest)
         write_config(config_file, encryption_key, settings.model_dump(mode="json"))
 
     @asynccontextmanager
