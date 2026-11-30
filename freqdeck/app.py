@@ -20,11 +20,12 @@ from starlette.middleware.sessions import SessionMiddleware
 from .monitor import monitor
 from .settings import EXCHANGES, STRATEGIES, Settings, check_exchange_pairs, update_trading
 from .storage import read_config, write_config
-from .telegram import TelegramError, detect_chats, send_message
+from .telegram import TelegramError, detect_chats, send_message, telegram_call
 
 
 PACKAGE = Path(__file__).parent
 templates = Jinja2Templates(directory=PACKAGE / "templates")
+TELEGRAM_TEST = "FreqDeck is connected. This is a test notification."
 
 
 def same(left: str, right: str) -> bool:
@@ -278,7 +279,11 @@ def create_app(  # noqa: C901
                     "revision": uuid.uuid4().hex,
                 }
             )
-        except ValueError as exc:
+            if enable:
+                client = request.app.state.http
+                await telegram_call(client, token, "getMe", {})
+                await send_message(client, token, chat_id, TELEGRAM_TEST)
+        except (ValueError, TelegramError) as exc:
             return render(
                 request,
                 "telegram",
@@ -286,7 +291,7 @@ def create_app(  # noqa: C901
                 configured=True,
                 enabled=bool(current.telegram_token),
                 chat_id=chat_id,
-                error=validation_error(exc),
+                error=str(exc) if isinstance(exc, TelegramError) else validation_error(exc),
             )
         save_settings(updated)
         return redirect("ready")
@@ -310,7 +315,7 @@ def create_app(  # noqa: C901
                 request.app.state.http,
                 token,
                 values.get("telegram_chat_id", "").strip(),
-                "FreqDeck is connected. This is a test notification.",
+                TELEGRAM_TEST,
             )
             return render(request, "telegram_feedback", message="Test message sent.")
         except TelegramError as exc:

@@ -208,8 +208,9 @@ def test_telegram_detect_test_save_and_disable(browser):
         assert "Test message sent" in client.post("/setup/telegram/test", data=data).text
         assert calls == ["getUpdates", "sendMessage"]
 
-    revision = read_config(file, key)["revision"]
-    assert client.post("/setup/telegram", data=data).headers["location"] == "/setup/ready"
+        revision = read_config(file, key)["revision"]
+        assert client.post("/setup/telegram", data=data).headers["location"] == "/setup/ready"
+        assert calls[-2:] == ["getMe", "sendMessage"]
     settings = Settings.model_validate(read_config(file, key))
     assert settings.revision != revision
     assert telegram_token not in client.get("/setup/telegram").text
@@ -226,3 +227,33 @@ def test_telegram_detect_test_save_and_disable(browser):
         == 303
     )
     assert read_config(backtest_file, key)["stake"] == "100"
+
+
+@pytest.mark.parametrize("failed_method", ["getMe", "sendMessage"])
+def test_telegram_save_rejects_invalid_connection(browser, failed_method):
+    client, file, _ = browser
+    token = login(client)
+    assert client.post("/setup/trading", data=trading_fields(token)).status_code == 303
+    before = file.read_bytes()
+    calls = []
+
+    def telegram_api(request):
+        method = request.url.path.rsplit("/", 1)[1]
+        calls.append(method)
+        if method == failed_method:
+            return httpx.Response(400, json={"ok": False})
+        return httpx.Response(200, json={"ok": True, "result": {}})
+
+    with client.portal.wrap_async_context_manager(
+        httpx.AsyncClient(transport=httpx.MockTransport(telegram_api))
+    ) as mock:
+        client.app.state.http = mock
+        telegram_token = "123456:" + "a" * 35
+        data = {"csrf": token, "telegram_token": telegram_token, "telegram_chat_id": "789"}
+        response = client.post("/setup/telegram", data=data)
+
+    assert response.status_code == 422
+    assert "Telegram rejected the request" in response.text
+    assert telegram_token not in response.text
+    assert calls == (["getMe"] if failed_method == "getMe" else ["getMe", "sendMessage"])
+    assert file.read_bytes() == before
