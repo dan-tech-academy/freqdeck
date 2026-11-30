@@ -5,6 +5,30 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 env_file="$root/freqdeck/.env"
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
+docker_apt_source_exists() {
+  local source
+  for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+    [[ -r "$source" ]] || continue
+    if awk '
+      { sub(/#.*/, "") }
+      /^[[:space:]]*deb[[:space:]].*https?:\/\/download\.docker\.com\/linux\/ubuntu\/?[[:space:]]/ { found=1 }
+      END { exit !found }
+    ' "$source"; then
+      return 0
+    fi
+  done
+  for source in /etc/apt/sources.list.d/*.sources; do
+    [[ -r "$source" ]] || continue
+    if awk -v RS='' '
+      !/(^|\n)Enabled:[[:space:]]*no([[:space:]]|$)/ &&
+      /(^|\n)URIs:[^\n]*https?:\/\/download\.docker\.com\/linux\/ubuntu\/?([[:space:]]|$)/ { found=1 }
+      END { exit !found }
+    ' "$source"; then
+      return 0
+    fi
+  done
+  return 1
+}
 usage() {
   printf '%s\n' 'Usage: ./install.sh [--domain bot.example.com | --local | --public-http [--host VPS_IP]]' \
     '                    [--port 8080] [--backtest-port 8082]' \
@@ -82,15 +106,17 @@ if ((EUID != 0)); then
 fi
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
   "${as_root[@]}" apt-get update
-  "${as_root[@]}" apt-get install -y ca-certificates curl
-  "${as_root[@]}" install -m 0755 -d /etc/apt/keyrings
-  curl --fail --silent --show-error --location https://download.docker.com/linux/ubuntu/gpg |
-    "${as_root[@]}" tee /etc/apt/keyrings/docker.asc >/dev/null
-  "${as_root[@]}" chmod a+r /etc/apt/keyrings/docker.asc
-  printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
-    "$(dpkg --print-architecture)" "${UBUNTU_CODENAME:-$VERSION_CODENAME}" |
-    "${as_root[@]}" tee /etc/apt/sources.list.d/freqdeck-docker.list >/dev/null
-  "${as_root[@]}" apt-get update
+  if ! docker_apt_source_exists; then
+    "${as_root[@]}" apt-get install -y ca-certificates curl
+    "${as_root[@]}" install -m 0755 -d /etc/apt/keyrings
+    curl --fail --silent --show-error --location https://download.docker.com/linux/ubuntu/gpg |
+      "${as_root[@]}" tee /etc/apt/keyrings/docker.asc >/dev/null
+    "${as_root[@]}" chmod a+r /etc/apt/keyrings/docker.asc
+    printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
+      "$(dpkg --print-architecture)" "${UBUNTU_CODENAME:-$VERSION_CODENAME}" |
+      "${as_root[@]}" tee /etc/apt/sources.list.d/freqdeck-docker.list >/dev/null
+    "${as_root[@]}" apt-get update
+  fi
   "${as_root[@]}" apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   "${as_root[@]}" systemctl enable --now docker
 fi
