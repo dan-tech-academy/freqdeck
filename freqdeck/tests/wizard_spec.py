@@ -179,6 +179,24 @@ def test_live_requires_confirmation_and_exchange_credentials(browser):
     )
 
 
+def test_telegram_progress_depends_on_saved_trading_settings(browser):
+    client, _, _ = browser
+    token = login(client)
+    trading, telegram = (
+        r'<li([^>]*)><span class="step-number">1</span> Trading</li>',
+        r'<li([^>]*)><span class="step-number">2</span> Telegram</li>',
+    )
+    before = client.get("/setup/telegram").text
+    assert 'aria-current="step"' in re.search(trading, before)[1]
+    assert 'class="completed"' not in re.search(trading, before)[1]
+    assert 'aria-current="step"' not in re.search(telegram, before)[1]
+
+    assert client.post("/setup/trading", data=trading_fields(token)).status_code == 303
+    after = client.get("/setup/telegram").text
+    assert 'class="completed"' in re.search(trading, after)[1]
+    assert 'aria-current="step"' in re.search(telegram, after)[1]
+
+
 def test_telegram_detect_test_save_and_disable(browser):
     client, file, key = browser
     csrf_token = login(client)

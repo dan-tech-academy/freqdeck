@@ -4,7 +4,7 @@
 {% block layout %}compact{% endblock %}
 {% block body %}
 <section class="intro">
-  {{ progress(2) }}
+  {{ progress(2 if configured else 1) }}
   <h1>Connect Telegram.</h1>
   <p>Get trade alerts, a daily realized PnL summary, and a heads-up if your bot goes offline.</p>
 </section>
