@@ -124,6 +124,9 @@ docker=(docker)
 if ! docker info >/dev/null 2>&1; then
   docker=("${as_root[@]}" docker)
   "${docker[@]}" info >/dev/null
+  if (("${#as_root[@]}")) && [[ -n "${FREQTRADE_IMAGE+x}" ]]; then
+    docker=("${as_root[@]}" env "FREQTRADE_IMAGE=$FREQTRADE_IMAGE" docker)
+  fi
 fi
 
 python3 - "$env_file" "$DECK_DOMAIN" "$DECK_HOST" "$DECK_BIND" "$DECK_PORT" "$BACKTEST_PORT" "$DECK_TLS" "$BACKTEST_URL" <<'PY'
