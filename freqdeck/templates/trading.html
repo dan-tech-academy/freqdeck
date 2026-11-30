@@ -1,14 +1,29 @@
 {% extends "base.html" %}
+{% from "components.html" import progress %}
 {% block title %}Trading settings{% endblock %}
 {% block body %}
 <section class="intro">
-  <p class="eyebrow">STEP 01 / 02 · TRADING</p>
+  {{ progress(1) }}
   <h1>Set up your bot.</h1>
   <p>Choose a spot exchange, a strategy, and how much to risk. Dry-run does not place real orders.</p>
 </section>
 {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
 <form method="post" class="stack">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="panel stack execution">
+    <fieldset class="stack">
+      <legend>Execution mode</legend>
+      <div class="segments">
+        <label><input type="radio" name="mode" value="dry" {% if values.mode != "live" %}checked{% endif %}><span>Dry-run</span></label>
+        <label><input type="radio" name="mode" value="live" {% if values.mode == "live" %}checked{% endif %}><span>Live trading</span></label>
+      </div>
+      <p class="muted simulation">Practice with simulated funds. No real orders are placed.</p>
+      <div class="notice live-confirmation">
+        <label>Live confirmation <input name="confirmation" placeholder="Type LIVE to confirm" autocomplete="off" maxlength="4"></label>
+        <p>Live trading places real orders. Use a spot-trading key with withdrawals disabled.</p>
+      </div>
+    </fieldset>
+  </section>
   <section class="panel stack">
     <h2>Exchange & access</h2>
     <div class="grid">
@@ -33,14 +48,9 @@
     </div>
     <p class="muted">Freqtrade locks new entries for up to 24 hours after the configured drawdown is exceeded, based on closed trades over the last 7 days. It does not close positions or cap losses.</p>
   </section>
-  <section class="panel stack">
-    <h2>Execution mode</h2>
-    <div class="grid">
-      <label>Mode <select name="mode"><option value="dry" {% if values.mode == "dry" %}selected{% endif %}>Dry-run · simulated</option><option value="live" {% if values.mode == "live" %}selected{% endif %}>Live · real money</option></select></label>
-      <label>Live confirmation only <input name="confirmation" placeholder="Type LIVE to confirm" autocomplete="off" maxlength="4"></label>
-    </div>
+  <div class="form-footer">
     <p class="muted">Saving restarts the bot in stopped state. Resolve any live positions before changing settings, then start the bot again from FreqUI.</p>
-    <button class="primary" type="submit">Save & continue</button>
-  </section>
+    <button class="primary" type="submit">Save &amp; continue <span aria-hidden="true">→</span></button>
+  </div>
 </form>
 {% endblock %}

@@ -1,15 +1,23 @@
 {% extends "base.html" %}
+{% from "components.html" import progress %}
 {% block title %}Telegram setup{% endblock %}
 {% block layout %}compact{% endblock %}
 {% block body %}
 <section class="intro">
-  <p class="eyebrow">STEP 02 / 02 · NOTIFICATIONS</p>
+  {{ progress(2) }}
   <h1>Connect Telegram.</h1>
-  <p>Get native Freqtrade trade alerts, a daily realized PnL summary, and an alert if the bot API goes down.</p>
+  <p>Get trade alerts, a daily realized PnL summary, and a heads-up if your bot goes offline.</p>
 </section>
+<div class="stack">
 {% if saved %}<p class="notice success">Trading settings saved. Freqtrade is applying the new configuration.</p>{% endif %}
 {% if pairs_unverified %}<p class="notice" role="alert">Could not load markets from the exchange. Trading pairs were saved without verification.</p>{% endif %}
-{% if not configured %}<p class="notice">Save your <a href="/setup/trading">trading settings</a> first.</p>{% else %}
+{% if not configured %}
+<section class="panel stack">
+  <h2>Trading comes first</h2>
+  <p class="muted">Save your trading settings before connecting Telegram.</p>
+  <a class="button primary" href="/setup/trading">Go to trading settings <span aria-hidden="true">→</span></a>
+</section>
+{% else %}
 <form method="post" class="panel stack">
   {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -19,18 +27,21 @@
     <li>Open a chat with the new bot and send <code>/start</code>.</li>
     <li>Detect chats and copy your chat ID below. Saving sends a test notification.</li>
   </ol>
-  <label>Bot token <input type="password" name="telegram_token" autocomplete="off" maxlength="128" {% if enabled %}placeholder="Leave blank to keep saved token"{% endif %}></label>
-  <label>Chat ID <input name="telegram_chat_id" value="{{ chat_id }}" maxlength="20" autocomplete="off" placeholder="e.g. 123456789"></label>
+  <div class="grid">
+    <label>Bot token <input type="password" name="telegram_token" autocomplete="off" maxlength="128" {% if enabled %}placeholder="Leave blank to keep saved token"{% endif %}></label>
+    <label>Chat ID <input name="telegram_chat_id" value="{{ chat_id }}" maxlength="20" autocomplete="off" placeholder="e.g. 123456789"></label>
+  </div>
   <div class="actions">
-    <button type="button" hx-post="/setup/telegram/detect" hx-include="closest form" hx-target="#feedback" hx-disabled-elt="this">Detect chats</button>
-    <button type="button" hx-post="/setup/telegram/test" hx-include="closest form" hx-target="#feedback" hx-disabled-elt="this">Send a test</button>
+    <button type="button" hx-post="/setup/telegram/detect" hx-include="closest form" hx-target="#feedback" hx-swap="innerHTML swap:100ms" hx-disabled-elt="this">Detect chats</button>
+    <button type="button" hx-post="/setup/telegram/test" hx-include="closest form" hx-target="#feedback" hx-swap="innerHTML swap:100ms" hx-disabled-elt="this">Send a test</button>
   </div>
   <div id="feedback" aria-live="polite"></div>
   <div class="actions">
-    <button class="primary" name="action" value="enable" type="submit">Save Telegram</button>
+    <button class="primary" name="action" value="enable" type="submit">Save Telegram <span aria-hidden="true">→</span></button>
     {% if enabled %}<button name="action" value="disable" type="submit">Disable Telegram</button>{% else %}<a class="button" href="/setup/ready">Skip for now</a>{% endif %}
   </div>
 </form>
-{% endif %}
 <a class="back" href="/setup/trading">← Trading settings</a>
+{% endif %}
+</div>
 {% endblock %}

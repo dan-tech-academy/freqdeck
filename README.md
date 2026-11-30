@@ -48,14 +48,27 @@ Backtests do not predict future performance. These bundled strategies are exampl
 
 ## Screenshots
 
-Screenshots from the running Docker Compose stack with OKX public market data and no live trades. The sample run used EMA crossover on BTC/USDT and ETH/USDT at 15 minutes and returned **29 simulated trades, −10.36 USDT**:
+The setup wizard follows your system’s light or dark appearance and works on narrow screens. These captures are from the running Docker Compose stack. No live orders were placed.
 
 | Wizard sign-in | Trading setup |
 | --- | --- |
-| ![Wizard sign-in](freqdeck/screenshots/setup-login.png) | ![Trading setup](freqdeck/screenshots/setup-trading.png) |
+| ![Wizard sign-in](freqdeck/screenshots/wizard/login-light-desktop.png) | ![Trading setup](freqdeck/screenshots/wizard/trading-light-desktop.png) |
 | **Telegram setup** | **Setup complete** |
-| ![Telegram setup](freqdeck/screenshots/setup-telegram.png) | ![Setup complete in dry-run mode](freqdeck/screenshots/setup-ready.png) |
-| **Native trade screen** | **Native PnL dashboard** |
+| ![Telegram setup](freqdeck/screenshots/wizard/telegram-light-desktop.png) | ![Setup complete in dry-run mode](freqdeck/screenshots/wizard/ready-light-desktop.png) |
+
+| Wizard screen | Desktop light | Desktop dark | Mobile light | Mobile dark |
+| --- | --- | --- | --- | --- |
+| Sign-in | [View](freqdeck/screenshots/wizard/login-light-desktop.png) | [View](freqdeck/screenshots/wizard/login-dark-desktop.png) | [View](freqdeck/screenshots/wizard/login-light-mobile.png) | [View](freqdeck/screenshots/wizard/login-dark-mobile.png) |
+| Trading | [View](freqdeck/screenshots/wizard/trading-light-desktop.png) | [View](freqdeck/screenshots/wizard/trading-dark-desktop.png) | [View](freqdeck/screenshots/wizard/trading-light-mobile.png) | [View](freqdeck/screenshots/wizard/trading-dark-mobile.png) |
+| Telegram | [View](freqdeck/screenshots/wizard/telegram-light-desktop.png) | [View](freqdeck/screenshots/wizard/telegram-dark-desktop.png) | [View](freqdeck/screenshots/wizard/telegram-light-mobile.png) | [View](freqdeck/screenshots/wizard/telegram-dark-mobile.png) |
+| Setup complete | [View](freqdeck/screenshots/wizard/ready-light-desktop.png) | [View](freqdeck/screenshots/wizard/ready-dark-desktop.png) | [View](freqdeck/screenshots/wizard/ready-light-mobile.png) | [View](freqdeck/screenshots/wizard/ready-dark-mobile.png) |
+| Telegram error | [View](freqdeck/screenshots/wizard/telegram-error-light-desktop.png) | [View](freqdeck/screenshots/wizard/telegram-error-dark-desktop.png) | [View](freqdeck/screenshots/wizard/telegram-error-light-mobile.png) | [View](freqdeck/screenshots/wizard/telegram-error-dark-mobile.png) |
+| Live confirmation | [View](freqdeck/screenshots/wizard/live-confirmation-light-desktop.png) | [View](freqdeck/screenshots/wizard/live-confirmation-dark-desktop.png) | [View](freqdeck/screenshots/wizard/live-confirmation-light-mobile.png) | [View](freqdeck/screenshots/wizard/live-confirmation-dark-mobile.png) |
+
+The trading dashboard and backtesting screens below are native FreqUI. The sample run used EMA crossover on BTC/USDT and ETH/USDT at 15 minutes and returned **29 simulated trades, −10.36 USDT**:
+
+| Native trade screen | Native PnL dashboard |
+| --- | --- |
 | ![Native FreqUI trade screen in dry-run mode](freqdeck/screenshots/frequi-trade.png) | ![Native FreqUI profit dashboard](freqdeck/screenshots/frequi-dashboard.png) |
 | **Native backtest results** | |
 | ![Native FreqUI backtest results](freqdeck/screenshots/frequi-backtest.png) | |

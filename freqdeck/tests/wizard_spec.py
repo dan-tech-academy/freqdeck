@@ -106,7 +106,7 @@ def test_login_throttle_only_trusts_forwarded_addresses_from_proxy(browser):
 def test_dry_default_encryption_and_sanitized_backtest(browser):
     client, file, key = browser
     token = login(client)
-    assert '<option value="dry" selected>' in client.get("/setup/trading").text
+    assert 'type="radio" name="mode" value="dry" checked' in client.get("/setup/trading").text
     values = trading_fields(
         token, api_key="some-key", api_secret="some-secret", passphrase="some-passphrase"
     )
@@ -149,7 +149,9 @@ def test_live_requires_confirmation_and_exchange_credentials(browser):
     client, file, key = browser
     token = login(client)
     live = trading_fields(token, mode="live", api_key="live-key", api_secret="live-secret")
-    assert client.post("/setup/trading", data=live).status_code == 422
+    response = client.post("/setup/trading", data=live)
+    assert response.status_code == 422
+    assert 'type="radio" name="mode" value="live" checked' in response.text
     assert not file.exists()
     assert client.post("/setup/trading", data=live | {"confirmation": "LIVE"}).status_code == 422
     assert (
