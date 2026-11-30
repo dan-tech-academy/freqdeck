@@ -1,0 +1,31 @@
+name: FreqDeck
+
+on:
+  pull_request:
+    paths: ['freqdeck/**', 'install.sh', '.github/workflows/freqdeck.yml']
+  push:
+    paths: ['freqdeck/**', 'install.sh', '.github/workflows/freqdeck.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  wizard:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: python -m pip install -r freqdeck/requirements.in pytest ruff==0.17.6
+      - name: Wizard and notification tests
+        run: python -m pytest -q freqdeck/tests
+      - name: Lint
+        run: |
+          ruff check freqdeck
+          ruff format --check freqdeck
+          bash -n install.sh
+          shellcheck install.sh

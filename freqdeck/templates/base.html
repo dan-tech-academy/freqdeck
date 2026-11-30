@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}'>
+  <title>{% block title %}Setup{% endblock %} · FreqDeck</title>
+  <link rel="stylesheet" href="/setup/static/deck.css">
+  <script defer src="/setup/static/htmx.min.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/setup/"><span class="mark" aria-hidden="true">↗</span> FreqDeck</a>
+    {% if request.session.authenticated %}
+    <nav aria-label="Navigation">
+      <a href="/">Trade dashboard ↗</a><a href="{{ backtest_url }}">Backtest ↗</a>
+      <form action="/setup/logout" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" type="submit">Sign out</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+  <main class="shell {% block layout %}{% endblock %}">
+    {% block body %}{% endblock %}
+    <footer>FREQDECK <span>·</span> SELF-HOSTED <span>·</span> POWERED BY FREQTRADE</footer>
+  </main>
+</body>
+</html>

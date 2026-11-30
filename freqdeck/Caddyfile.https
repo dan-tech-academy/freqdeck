@@ -1,0 +1,22 @@
+http://{$DECK_DOMAIN} {
+	redir https://{$DECK_DOMAIN}{uri} permanent
+}
+
+{$DECK_DOMAIN} {
+	redir /setup /setup/ 308
+	handle /setup/* {
+		reverse_proxy manager:8000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy trade:8080
+	}
+	handle_errors 502 {
+		respond "Freqtrade is starting or not configured yet. Open /setup/ and apply your settings." 502
+	}
+}
+
+{$DECK_DOMAIN}:8443 {
+	reverse_proxy backtest:8080
+}
