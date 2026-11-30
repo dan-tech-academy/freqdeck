@@ -2,6 +2,7 @@ import re
 import uuid
 from decimal import Decimal
 
+import ccxt
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -154,3 +155,24 @@ def update_trading(current: Settings, values: dict) -> Settings:
         | fields
         | {"exchange": exchange, "dry_run": dry_run, "revision": uuid.uuid4().hex}
     )
+
+
+def check_exchange_pairs(settings: Settings) -> bool:
+    """Reject unavailable spot pairs, or return False if markets cannot be loaded."""
+    exchange = getattr(ccxt, settings.exchange)(
+        {"timeout": 4000, "options": {"defaultType": "spot"}}
+    )
+    try:
+        markets = exchange.load_markets()
+    except ccxt.BaseError:
+        return False
+    unavailable = [
+        pair
+        for pair in settings.pairs.split(", ")
+        if not markets.get(pair, {}).get("spot") or markets[pair].get("active") is False
+    ]
+    if unavailable:
+        raise ValueError(
+            f"Unavailable spot pairs on {EXCHANGES[settings.exchange]}: {', '.join(unavailable)}."
+        )
+    return True

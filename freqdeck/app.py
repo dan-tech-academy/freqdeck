@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from starlette.middleware.sessions import SessionMiddleware
 
 from .monitor import monitor
-from .settings import EXCHANGES, STRATEGIES, Settings, update_trading
+from .settings import EXCHANGES, STRATEGIES, Settings, check_exchange_pairs, update_trading
 from .storage import read_config, write_config
 from .telegram import TelegramError, detect_chats, send_message
 
@@ -218,6 +218,7 @@ def create_app(  # noqa: C901
         current = get_settings()
         try:
             updated = update_trading(current, values)
+            markets_checked = await asyncio.to_thread(check_exchange_pairs, updated)
         except ValueError as exc:
             safe = {
                 key: values[key]
@@ -234,7 +235,7 @@ def create_app(  # noqa: C901
             }
             return trading_page(request, current, 422, error=validation_error(exc), values=safe)
         save_settings(updated)
-        return redirect("telegram?saved=1")
+        return redirect("telegram?saved=1" if markets_checked else "telegram?saved=unverified")
 
     @app.get("/setup/telegram")
     async def telegram(request: Request):
@@ -247,7 +248,8 @@ def create_app(  # noqa: C901
             configured=bool(current.revision),
             enabled=bool(current.telegram_token),
             chat_id=current.telegram_chat_id,
-            saved=request.query_params.get("saved") == "1",
+            saved=request.query_params.get("saved") in {"1", "unverified"},
+            pairs_unverified=request.query_params.get("saved") == "unverified",
         )
 
     @app.post("/setup/telegram")

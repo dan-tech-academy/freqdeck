@@ -8,6 +8,7 @@
   <p>Get native Freqtrade trade alerts, a daily realized PnL summary, and an alert if the bot API goes down.</p>
 </section>
 {% if saved %}<p class="notice success">Trading settings saved. Freqtrade is applying the new configuration.</p>{% endif %}
+{% if pairs_unverified %}<p class="notice" role="alert">Could not load markets from the exchange. Trading pairs were saved without verification.</p>{% endif %}
 {% if not configured %}<p class="notice">Save your <a href="/setup/trading">trading settings</a> first.</p>{% else %}
 <form method="post" class="panel stack">
   {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}

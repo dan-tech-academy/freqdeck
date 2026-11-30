@@ -1,6 +1,7 @@
 # ruff: noqa: S101, S105, S106
 import re
 
+import ccxt
 import httpx
 import pytest
 from cryptography.fernet import Fernet
@@ -12,7 +13,12 @@ from freqdeck.storage import read_config
 
 
 @pytest.fixture
-def browser(tmp_path):
+def browser(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        ccxt.okx,
+        "load_markets",
+        lambda self: {"BTC/USDT": {"spot": True}, "ETH/USDT": {"spot": True}},
+    )
     key = Fernet.generate_key().decode()
     backtest_dir = tmp_path / "backtest"
     backtest_dir.mkdir()
@@ -116,6 +122,24 @@ def test_dry_default_encryption_and_sanitized_backtest(browser):
     assert config["exchange"]["key"] == config["exchange"]["secret"] == ""
     backtest = settings.config(**config_secrets, backtest=True)
     assert backtest["dry_run"] and "telegram" not in backtest and "db_url" not in backtest
+
+
+def test_exchange_pair_validation_and_outage(browser, monkeypatch):
+    client, file, _ = browser
+    values = trading_fields(login(client), pairs="BTC/USDT, UNKNOWN/USDT")
+    response = client.post("/setup/trading", data=values)
+    assert response.status_code == 422
+    assert "Unavailable spot pairs on OKX: UNKNOWN/USDT" in response.text
+    assert not file.exists()
+
+    def unreachable(self):
+        raise ccxt.NetworkError("offline")
+
+    monkeypatch.setattr(ccxt.okx, "load_markets", unreachable)
+    response = client.post("/setup/trading", data=values)
+    assert response.status_code == 303
+    assert file.exists()
+    assert "saved without verification" in client.get(response.headers["location"]).text
 
 
 def test_live_requires_confirmation_and_exchange_credentials(browser):
