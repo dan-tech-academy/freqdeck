@@ -1,27 +1,38 @@
 {% extends "base.html" %}
+{% from "components.html" import progress %}
 {% block title %}Trading settings{% endblock %}
 {% block body %}
 <section class="intro">
-  <p class="eyebrow">STEP 01 / 02 · TRADING</p>
+  {{ progress(1) }}
   <h1>Set up your bot.</h1>
-  <p>Choose a spot exchange, a strategy, and how much to risk. Dry-run does not place real orders.</p>
 </section>
 {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
 <form method="post" class="stack">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="panel stack execution">
+    <fieldset class="stack">
+      <legend>Execution mode</legend>
+      <div class="segments">
+        <label><input type="radio" name="mode" value="dry" {% if values.mode != "live" %}checked{% endif %}><span>Dry-run</span></label>
+        <label><input type="radio" name="mode" value="live" {% if values.mode == "live" %}checked{% endif %}><span>Live trading</span></label>
+      </div>
+      <div class="notice live-confirmation">
+        <label>Live confirmation <input name="confirmation" placeholder="Type LIVE to confirm" autocomplete="off" maxlength="4"></label>
+        <p>Disable withdrawals on this API key.</p>
+      </div>
+    </fieldset>
+  </section>
   <section class="panel stack">
     <h2>Exchange & access</h2>
     <div class="grid">
       <label>Exchange <select name="exchange">{% for id, name in exchanges.items() %}<option value="{{ id }}" {% if id == values.exchange %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
       <label>Trading pairs <input name="pairs" value="{{ values.pairs }}" required maxlength="250"></label>
     </div>
-    <p class="notice">No keys are needed in dry-run. For live trading, create a spot-trading key, <strong>disable withdrawals</strong>, and restrict the key to your VPS IP if your exchange allows it.</p>
     <div class="grid">
       <label>API key <input type="password" name="api_key" autocomplete="off" maxlength="512"></label>
       <label>API secret <input type="password" name="api_secret" autocomplete="off" maxlength="512"></label>
       <label>Passphrase (OKX only) <input type="password" name="passphrase" autocomplete="off" maxlength="512"></label>
     </div>
-    {% if credentials_saved %}<p class="muted">Credentials are encrypted. Leave fields blank to keep them for the same exchange.</p>{% endif %}
   </section>
   <section class="panel stack">
     <h2>Strategy & risk</h2>
@@ -31,16 +42,9 @@
       <label>Maximum open trades <input type="number" name="max_open_trades" min="1" max="10" value="{{ values.max_open_trades }}" required></label>
       <label>Max drawdown (%) <input type="number" name="max_drawdown" step="0.01" min="1" max="50" value="{{ values.max_drawdown }}" required></label>
     </div>
-    <p class="muted">Freqtrade locks new entries for up to 24 hours after the configured drawdown is exceeded, based on closed trades over the last 7 days. It does not close positions or cap losses.</p>
   </section>
-  <section class="panel stack">
-    <h2>Execution mode</h2>
-    <div class="grid">
-      <label>Mode <select name="mode"><option value="dry" {% if values.mode == "dry" %}selected{% endif %}>Dry-run · simulated</option><option value="live" {% if values.mode == "live" %}selected{% endif %}>Live · real money</option></select></label>
-      <label>Live confirmation only <input name="confirmation" placeholder="Type LIVE to confirm" autocomplete="off" maxlength="4"></label>
-    </div>
-    <p class="muted">Saving restarts the bot in stopped state. Resolve any live positions before changing settings, then start the bot again from FreqUI.</p>
-    <button class="primary" type="submit">Save & continue</button>
-  </section>
+  <div class="form-footer">
+    <button class="primary" type="submit">Save &amp; continue</button>
+  </div>
 </form>
 {% endblock %}

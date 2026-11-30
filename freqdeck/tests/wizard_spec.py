@@ -106,7 +106,7 @@ def test_login_throttle_only_trusts_forwarded_addresses_from_proxy(browser):
 def test_dry_default_encryption_and_sanitized_backtest(browser):
     client, file, key = browser
     token = login(client)
-    assert '<option value="dry" selected>' in client.get("/setup/trading").text
+    assert 'type="radio" name="mode" value="dry" checked' in client.get("/setup/trading").text
     values = trading_fields(
         token, api_key="some-key", api_secret="some-secret", passphrase="some-passphrase"
     )
@@ -149,7 +149,9 @@ def test_live_requires_confirmation_and_exchange_credentials(browser):
     client, file, key = browser
     token = login(client)
     live = trading_fields(token, mode="live", api_key="live-key", api_secret="live-secret")
-    assert client.post("/setup/trading", data=live).status_code == 422
+    response = client.post("/setup/trading", data=live)
+    assert response.status_code == 422
+    assert 'type="radio" name="mode" value="live" checked' in response.text
     assert not file.exists()
     assert client.post("/setup/trading", data=live | {"confirmation": "LIVE"}).status_code == 422
     assert (
@@ -175,6 +177,33 @@ def test_live_requires_confirmation_and_exchange_credentials(browser):
         ).status_code
         == 422
     )
+
+
+def test_wizard_allows_self_hosted_roboto(browser):
+    client, _, _ = browser
+    login_page = client.get("/setup/login")
+    assert "font-src 'self'" in login_page.headers["content-security-policy"]
+    font = client.get("/setup/static/fonts/roboto-latin-400-normal.woff2")
+    assert font.status_code == 200
+    assert font.content.startswith(b"wOF2")
+
+
+def test_telegram_progress_depends_on_saved_trading_settings(browser):
+    client, _, _ = browser
+    token = login(client)
+    trading, telegram = (
+        r'<li aria-label="Trading(?:, complete)?"([^>]*)>1</li>',
+        r'<li aria-label="Telegram"([^>]*)>2</li>',
+    )
+    before = client.get("/setup/telegram").text
+    assert 'aria-current="step"' in re.search(trading, before)[1]
+    assert 'class="completed"' not in re.search(trading, before)[1]
+    assert 'aria-current="step"' not in re.search(telegram, before)[1]
+
+    assert client.post("/setup/trading", data=trading_fields(token)).status_code == 303
+    after = client.get("/setup/telegram").text
+    assert 'class="completed"' in re.search(trading, after)[1]
+    assert 'aria-current="step"' in re.search(telegram, after)[1]
 
 
 def test_telegram_detect_test_save_and_disable(browser):

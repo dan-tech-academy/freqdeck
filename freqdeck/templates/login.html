@@ -3,17 +3,13 @@
 {% block layout %}compact{% endblock %}
 {% block body %}
 <section class="intro">
-  <p class="eyebrow">PRIVATE VPS · SETUP CONSOLE</p>
-  <h1>Make it your bot.</h1>
-  <p>Configure Freqtrade on your own server. Start with simulated trades, then decide when to go live.</p>
+  <h1>Sign in to FreqDeck.</h1>
 </section>
 <form method="post" class="panel stack">
-  <h2>Sign in to setup</h2>
   {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
-  {% if not tls %}<p class="notice">This connection uses HTTP. Use an SSH tunnel or set up HTTPS before entering real exchange credentials.</p>{% endif %}
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>Admin password <input type="password" name="password" autocomplete="current-password" required></label>
-  <p class="muted">The installer displays this password in your VPS terminal.</p>
   <button class="primary" type="submit">Sign in</button>
+  {% if not tls %}<p class="notice">HTTP connection. Use HTTPS or an SSH tunnel.</p>{% endif %}
 </form>
 {% endblock %}

@@ -1,22 +1,22 @@
 {% extends "base.html" %}
+{% from "components.html" import progress %}
 {% block title %}Setup complete{% endblock %}
 {% block layout %}compact{% endblock %}
 {% block body %}
 <section class="intro">
-  <p class="eyebrow">SETUP COMPLETE</p>
-  <h1>Ready for FreqUI.</h1>
-  <p>Use the official Freqtrade interface to start and stop trading, view positions and PnL, or run a backtest.</p>
+  {{ progress(3) }}
+  <h1>Your bot is ready.</h1>
 </section>
 <section class="panel stack">
+  <h2>Configuration summary</h2>
   <dl>
-    <div><dt>Mode</dt><dd><span class="badge {% if not dry_run %}live{% endif %}">{{ "DRY-RUN" if dry_run else "LIVE · REAL MONEY" }}</span></dd></div>
+    <div><dt>Mode</dt><dd><span class="badge {% if not dry_run %}live{% endif %}">{{ "Dry-run" if dry_run else "Live · real money" }}</span></dd></div>
     <div><dt>Exchange</dt><dd>{{ exchange }}</dd></div>
     <div><dt>Strategy</dt><dd>{{ strategy }}</dd></div>
     <div><dt>Pairs</dt><dd>{{ pairs }}</dd></div>
     <div><dt>Telegram</dt><dd>{{ "Enabled" if telegram else "Not configured" }}</dd></div>
   </dl>
-  <p class="notice">Use the FreqUI username <code>freqdeck</code> and the separate FreqUI password printed by the installer. If the UI is still starting, wait a few seconds and reload. The bot starts in stopped state.</p>
-  <div class="actions"><a class="button primary" href="/">Open trade dashboard ↗</a><a class="button" href="{{ backtest_url }}">Open backtest ↗</a></div>
+  <div class="actions"><a class="button primary" href="/">Open trade dashboard</a><a class="button" href="{{ backtest_url }}">Open backtest</a></div>
 </section>
-<a class="back" href="/setup/trading">← Edit setup</a>
+<a class="back" href="/setup/trading">Edit setup</a>
 {% endblock %}

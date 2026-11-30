@@ -1,0 +1,7 @@
+{% macro progress(step) %}
+<ol class="progress" aria-label="Setup progress">
+  {% for label in ["Trading", "Telegram", "Ready"] %}
+  <li aria-label="{{ label }}{% if loop.index < step %}, complete{% endif %}"{% if loop.index == step %} aria-current="step"{% endif %}{% if loop.index < step %} class="completed"{% endif %}>{{ loop.index }}</li>
+  {% endfor %}
+</ol>
+{% endmacro %}
