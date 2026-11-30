@@ -6,7 +6,6 @@
 <section class="intro">
   {{ progress(3) }}
   <h1>Your bot is ready.</h1>
-  <p>Use the official Freqtrade interface to start and stop trading, view positions and PnL, or run a backtest.</p>
 </section>
 <section class="panel stack">
   <h2>Configuration summary</h2>
@@ -17,8 +16,7 @@
     <div><dt>Pairs</dt><dd>{{ pairs }}</dd></div>
     <div><dt>Telegram</dt><dd>{{ "Enabled" if telegram else "Not configured" }}</dd></div>
   </dl>
-  <p class="notice">Use the FreqUI username <code>freqdeck</code> and the separate FreqUI password printed by the installer. If the UI is still starting, wait a few seconds and reload. The bot starts in stopped state.</p>
-  <div class="actions"><a class="button primary" href="/">Open trade dashboard ↗</a><a class="button" href="{{ backtest_url }}">Open backtest ↗</a></div>
+  <div class="actions"><a class="button primary" href="/">Open trade dashboard</a><a class="button" href="{{ backtest_url }}">Open backtest</a></div>
 </section>
-<a class="back" href="/setup/trading">← Edit setup</a>
+<a class="back" href="/setup/trading">Edit setup</a>
 {% endblock %}

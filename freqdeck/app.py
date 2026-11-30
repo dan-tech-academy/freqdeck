@@ -125,7 +125,8 @@ def create_app(  # noqa: C901
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Content-Security-Policy"] = (
             "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
-            "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+            "font-src 'self'; connect-src 'self'; form-action 'self'; "
+            "frame-ancestors 'none'; base-uri 'none'"
         )
         return response
 
@@ -206,7 +207,6 @@ def create_app(  # noqa: C901
             values=values,
             exchanges=EXCHANGES,
             strategies=STRATEGIES,
-            credentials_saved=bool(current.api_key and current.api_secret),
             **context,
         )
 

@@ -179,12 +179,21 @@ def test_live_requires_confirmation_and_exchange_credentials(browser):
     )
 
 
+def test_wizard_allows_self_hosted_roboto(browser):
+    client, _, _ = browser
+    login_page = client.get("/setup/login")
+    assert "font-src 'self'" in login_page.headers["content-security-policy"]
+    font = client.get("/setup/static/fonts/roboto-latin-400-normal.woff2")
+    assert font.status_code == 200
+    assert font.content.startswith(b"wOF2")
+
+
 def test_telegram_progress_depends_on_saved_trading_settings(browser):
     client, _, _ = browser
     token = login(client)
     trading, telegram = (
-        r'<li([^>]*)><span class="step-number">1</span> Trading</li>',
-        r'<li([^>]*)><span class="step-number">2</span> Telegram</li>',
+        r'<li aria-label="Trading(?:, complete)?"([^>]*)>1</li>',
+        r'<li aria-label="Telegram"([^>]*)>2</li>',
     )
     before = client.get("/setup/telegram").text
     assert 'aria-current="step"' in re.search(trading, before)[1]

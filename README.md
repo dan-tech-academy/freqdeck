@@ -48,7 +48,7 @@ Backtests do not predict future performance. These bundled strategies are exampl
 
 ## Screenshots
 
-The setup wizard follows your system’s light or dark appearance and works on narrow screens. These captures are from the running Docker Compose stack. No live orders were placed.
+The setup wizard uses self-hosted Roboto and follows your system’s light or dark appearance. These desktop and mobile captures are from the running Docker Compose stack. No live orders were placed.
 
 | Wizard sign-in | Trading setup |
 | --- | --- |

@@ -1,5 +1,5 @@
-{% if error %}<p class="notice error" role="alert"><strong>Couldn’t connect</strong>{{ error }}</p>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>
 {% elif message %}<p class="notice success" role="status">{{ message }}</p>
 {% elif chats %}
 <div class="notice info"><strong>Choose a chat</strong><ul>{% for chat in chats %}<li>{{ chat.label }}: <code>{{ chat.id }}</code></li>{% endfor %}</ul></div>
-{% else %}<p class="notice info"><strong>No chats yet</strong>Send <code>/start</code> to the bot, then select Detect chats again.</p>{% endif %}
+{% else %}<p class="notice info">No chats yet. Send <code>/start</code> to the bot.</p>{% endif %}
