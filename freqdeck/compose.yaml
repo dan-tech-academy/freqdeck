@@ -1,0 +1,86 @@
+name: freqdeck
+
+x-runtime: &runtime
+  build:
+    context: .
+    dockerfile: Dockerfile.bot
+    args:
+      FREQTRADE_IMAGE: ${FREQTRADE_IMAGE:-freqtradeorg/freqtrade:2026.10}
+  image: freqdeck-runtime:local
+  restart: unless-stopped
+  stop_grace_period: 35s
+  depends_on:
+    - manager
+  tmpfs:
+    - /run/freqdeck:mode=0700,uid=1000,gid=1000
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+
+x-freqtrade-env: &freqtrade-env
+  DECK_ENCRYPTION_KEY: ${DECK_ENCRYPTION_KEY:?Run install.sh first}
+  FT_API_PASSWORD: ${FT_API_PASSWORD:?Run install.sh first}
+
+services:
+  manager:
+    build:
+      context: .
+      dockerfile: Dockerfile.manager
+    environment:
+      <<: *freqtrade-env
+      BT_ENCRYPTION_KEY: ${BT_ENCRYPTION_KEY:?Run install.sh first}
+      DECK_SESSION_KEY: ${DECK_SESSION_KEY:?Run install.sh first}
+      DECK_ADMIN_PASSWORD: ${DECK_ADMIN_PASSWORD:?Run install.sh first}
+      BACKTEST_URL: ${BACKTEST_URL:?Run install.sh first}
+      DECK_TLS: ${DECK_TLS:-false}
+    volumes:
+      - state:/var/lib/freqdeck
+      - backtest_state:/var/lib/freqdeck-backtest
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  trade:
+    <<: *runtime
+    command: [trade]
+    environment:
+      <<: *freqtrade-env
+      FT_API_JWT: ${FT_API_JWT:?Run install.sh first}
+      FT_WS_TOKEN: ${FT_WS_TOKEN:?Run install.sh first}
+    volumes:
+      - state:/var/lib/freqdeck:ro
+      - trades:/freqtrade/user_data
+
+  backtest:
+    <<: *runtime
+    command: [webserver]
+    environment:
+      <<: *freqtrade-env
+      DECK_ENCRYPTION_KEY: ${BT_ENCRYPTION_KEY:?Run install.sh first}
+      FT_API_JWT: ${BT_API_JWT:?Run install.sh first}
+      FT_WS_TOKEN: ${BT_WS_TOKEN:?Run install.sh first}
+    volumes:
+      - backtest_state:/var/lib/freqdeck:ro
+      - backtests:/freqtrade/user_data
+
+  proxy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on:
+      - manager
+      - trade
+      - backtest
+    environment:
+      DECK_DOMAIN: ${DECK_DOMAIN:-}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  state:
+  backtest_state:
+  trades:
+  backtests:
+  caddy_data:
+  caddy_config:

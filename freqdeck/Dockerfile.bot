@@ -1,0 +1,8 @@
+ARG FREQTRADE_IMAGE=freqtradeorg/freqtrade:2026.10
+FROM ${FREQTRADE_IMAGE}
+USER root
+COPY __init__.py runtime.py settings.py storage.py /opt/freqdeck/freqdeck/
+COPY strategies /opt/deck-strategies
+USER 1000:1000
+ENV PYTHONPATH=/opt/freqdeck
+ENTRYPOINT ["python", "-m", "freqdeck.runtime"]

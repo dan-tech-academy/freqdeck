@@ -1,0 +1,176 @@
+# ruff: noqa: S101, S105, S106
+import re
+
+import httpx
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+
+from freqdeck.app import create_app
+from freqdeck.settings import Settings
+from freqdeck.storage import read_config
+
+
+@pytest.fixture
+def browser(tmp_path):
+    key = Fernet.generate_key().decode()
+    backtest_dir = tmp_path / "backtest"
+    backtest_dir.mkdir()
+    app = create_app(
+        data_dir=tmp_path,
+        encryption_key=key,
+        backtest_dir=backtest_dir,
+        backtest_key=key,
+        session_key="unit-test",
+        admin_password="test-admin",
+        api_password="test-web",
+        backtest_url="http://testserver:8082",
+        tls=False,
+        monitor_enabled=False,
+    )
+    with TestClient(app, follow_redirects=False) as client:
+        yield client, tmp_path / "settings.enc", key
+
+
+def csrf(response):
+    return re.search(r'name="csrf" value="([^"]+)"', response.text)[1]
+
+
+def login(client):
+    token = csrf(client.get("/setup/login"))
+    assert (
+        client.post("/setup/login", data={"csrf": token, "password": "test-admin"}).status_code
+        == 303
+    )
+    return csrf(client.get("/setup/trading"))
+
+
+def trading_fields(token, **overrides):
+    return {
+        "csrf": token,
+        "exchange": "okx",
+        "pairs": "btc/usdt, ETH/USDT, BTC/USDT",
+        "strategy": "EmaCross",
+        "stake": "50.00",
+        "max_open_trades": "2",
+        "max_drawdown": "13",
+        "mode": "dry",
+    } | overrides
+
+
+def test_admin_session_and_csrf(browser):
+    client, _, _ = browser
+    assert client.get("/setup/trading").headers["location"] == "/setup/login"
+    assert client.post("/setup/login", data={"password": "test-admin"}).status_code == 403
+    token = csrf(client.get("/setup/login"))
+    assert (
+        client.post("/setup/login", data={"csrf": token, "password": "incorrect"}).status_code
+        == 401
+    )
+    logged_in_token = login(client)
+    assert logged_in_token != token
+    assert client.post("/setup/trading", data=trading_fields(token)).status_code == 403
+    assert client.post("/setup/logout", data={"csrf": logged_in_token}).status_code == 303
+    assert client.get("/setup/trading").status_code == 303
+
+
+def test_dry_default_encryption_and_sanitized_backtest(browser):
+    client, file, key = browser
+    token = login(client)
+    assert '<option value="dry" selected>' in client.get("/setup/trading").text
+    values = trading_fields(
+        token, api_key="some-key", api_secret="some-secret", passphrase="some-passphrase"
+    )
+    assert (
+        client.post("/setup/trading", data=values).headers["location"] == "/setup/telegram?saved=1"
+    )
+    settings = Settings.model_validate(read_config(file, key))
+    assert settings.dry_run and settings.pairs == "BTC/USDT, ETH/USDT"
+    assert settings.api_secret == "some-secret"
+    assert b"some-secret" not in file.read_bytes()
+    assert "some-secret" not in client.get("/setup/trading").text
+    config_secrets = {"api_password": "web", "api_jwt": "jwt", "ws_token": "ws"}
+    config = settings.config(**config_secrets)
+    assert config["initial_state"] == "stopped"
+    assert config["freqdeck_max_drawdown"] == 0.13
+    assert config["exchange"]["key"] == config["exchange"]["secret"] == ""
+    backtest = settings.config(**config_secrets, backtest=True)
+    assert backtest["dry_run"] and "telegram" not in backtest and "db_url" not in backtest
+
+
+def test_live_requires_confirmation_and_exchange_credentials(browser):
+    client, file, key = browser
+    token = login(client)
+    live = trading_fields(token, mode="live", api_key="live-key", api_secret="live-secret")
+    assert client.post("/setup/trading", data=live).status_code == 422
+    assert not file.exists()
+    assert client.post("/setup/trading", data=live | {"confirmation": "LIVE"}).status_code == 422
+    assert (
+        client.post(
+            "/setup/trading",
+            data=live | {"confirmation": "LIVE", "passphrase": "live-passphrase"},
+        ).status_code
+        == 303
+    )
+    settings = Settings.model_validate(read_config(file, key))
+    assert not settings.dry_run
+    web = {"api_password": "web", "api_jwt": "jwt", "ws_token": "ws"}
+    config = settings.config(**web)
+    assert config["exchange"]["password"] == "live-passphrase"
+    assert config["db_url"].endswith("/okx.live.sqlite")
+    assert settings.config(**web, backtest=True)["exchange"]["password"] == ""
+    backtest_settings = read_config(file.parent / "backtest" / "settings.enc", key)
+    assert backtest_settings["dry_run"] and not backtest_settings["api_secret"]
+    assert (
+        client.post(
+            "/setup/trading",
+            data=trading_fields(token, mode="live", exchange="binance", confirmation="LIVE"),
+        ).status_code
+        == 422
+    )
+
+
+def test_telegram_detect_test_save_and_disable(browser):
+    client, file, key = browser
+    csrf_token = login(client)
+    assert client.post("/setup/trading", data=trading_fields(csrf_token)).status_code == 303
+    telegram_token = "123456:" + "a" * 35
+    calls = []
+
+    def telegram_api(request):
+        assert request.url.host == "api.telegram.org"
+        method = request.url.path.rsplit("/", 1)[1]
+        calls.append(method)
+        payload = (
+            [
+                {"message": {"chat": {"id": 789, "type": "private", "first_name": "<Alice>"}}},
+                {"message": {"chat": {"id": 789, "type": "private", "first_name": "<Alice>"}}},
+            ]
+            if method == "getUpdates"
+            else {"message_id": 1}
+        )
+        return httpx.Response(200, json={"ok": True, "result": payload})
+
+    with client.portal.wrap_async_context_manager(
+        httpx.AsyncClient(transport=httpx.MockTransport(telegram_api))
+    ) as mock:
+        client.app.state.http = mock
+        data = {"csrf": csrf_token, "telegram_token": telegram_token, "telegram_chat_id": "789"}
+        response = client.post("/setup/telegram/detect", data=data)
+        assert response.status_code == 200 and response.text.count("<code>789</code>") == 1
+        assert "&lt;Alice&gt;" in response.text
+        assert "Test message sent" in client.post("/setup/telegram/test", data=data).text
+        assert calls == ["getUpdates", "sendMessage"]
+
+    revision = read_config(file, key)["revision"]
+    assert client.post("/setup/telegram", data=data).headers["location"] == "/setup/ready"
+    settings = Settings.model_validate(read_config(file, key))
+    assert settings.revision != revision
+    assert telegram_token not in client.get("/setup/telegram").text
+    config = settings.config(api_password="web", api_jwt="jwt", ws_token="ws")
+    assert config["telegram"]["authorized_users"] == ["789"]
+    assert (
+        client.post("/setup/telegram", data={"csrf": csrf_token, "action": "disable"}).status_code
+        == 303
+    )
+    assert read_config(file, key)["telegram_token"] == ""

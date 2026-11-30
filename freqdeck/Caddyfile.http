@@ -1,0 +1,16 @@
+:8080 {
+	redir /setup /setup/ 308
+	handle /setup/* {
+		reverse_proxy manager:8000
+	}
+	handle {
+		reverse_proxy trade:8080
+	}
+	handle_errors 502 {
+		respond "Freqtrade is starting or not configured yet. Open /setup/ and apply your settings." 502
+	}
+}
+
+:8082 {
+	reverse_proxy backtest:8080
+}

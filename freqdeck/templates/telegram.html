@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Telegram setup{% endblock %}
+{% block layout %}compact{% endblock %}
+{% block body %}
+<section class="intro">
+  <p class="eyebrow">STEP 02 / 02 · NOTIFICATIONS</p>
+  <h1>Connect Telegram.</h1>
+  <p>Get native Freqtrade trade alerts, a daily realized PnL summary, and an alert if the bot API goes down.</p>
+</section>
+{% if saved %}<p class="notice success">Trading settings saved. Freqtrade is applying the new configuration.</p>{% endif %}
+{% if not configured %}<p class="notice">Save your <a href="/setup/trading">trading settings</a> first.</p>{% else %}
+<form method="post" class="panel stack">
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Bot connection</h2>
+  <ol>
+    <li>Create a bot with <strong>@BotFather</strong> and copy the token.</li>
+    <li>Open a chat with the new bot and send <code>/start</code>.</li>
+    <li>Detect chats, copy your chat ID below, then send a test.</li>
+  </ol>
+  <label>Bot token <input type="password" name="telegram_token" autocomplete="off" maxlength="128" {% if enabled %}placeholder="Leave blank to keep saved token"{% endif %}></label>
+  <label>Chat ID <input name="telegram_chat_id" value="{{ chat_id }}" maxlength="20" autocomplete="off" placeholder="e.g. 123456789"></label>
+  <div class="actions">
+    <button type="button" hx-post="/setup/telegram/detect" hx-include="closest form" hx-target="#feedback" hx-disabled-elt="this">Detect chats</button>
+    <button type="button" hx-post="/setup/telegram/test" hx-include="closest form" hx-target="#feedback" hx-disabled-elt="this">Send a test</button>
+  </div>
+  <div id="feedback" aria-live="polite"></div>
+  <div class="actions">
+    <button class="primary" name="action" value="enable" type="submit">Save Telegram</button>
+    {% if enabled %}<button name="action" value="disable" type="submit">Disable Telegram</button>{% else %}<a class="button" href="/setup/ready">Skip for now</a>{% endif %}
+  </div>
+</form>
+{% endif %}
+<a class="back" href="/setup/trading">← Trading settings</a>
+{% endblock %}
