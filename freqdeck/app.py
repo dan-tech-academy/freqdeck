@@ -2,9 +2,11 @@ import asyncio
 import hmac
 import os
 import secrets
+import socket
 import time
 import uuid
 from contextlib import asynccontextmanager, suppress
+from ipaddress import ip_address
 from pathlib import Path
 
 import httpx
@@ -29,6 +31,21 @@ def same(left: str, right: str) -> bool:
     return hmac.compare_digest(left.encode(), right.encode())
 
 
+async def client_address(request: Request, proxy_host: str | None) -> str:
+    peer = request.client.host if request.client else "unknown"
+    forwarded = request.headers.getlist("x-forwarded-for")
+    if not proxy_host or len(forwarded) != 1:
+        return peer
+    try:
+        forwarded_ip = ip_address(forwarded[0])
+        proxy_addresses = await asyncio.get_running_loop().getaddrinfo(proxy_host, None)
+        if ip_address(peer) in {ip_address(address[4][0]) for address in proxy_addresses}:
+            return str(forwarded_ip)
+    except (ValueError, socket.gaierror):
+        pass
+    return peer
+
+
 def validation_error(exc: ValueError) -> str:
     if not isinstance(exc, ValidationError):
         return str(exc)
@@ -50,10 +67,10 @@ def create_app(  # noqa: C901
     backtest_url: str,
     tls: bool,
     monitor_enabled: bool = True,
+    proxy_host: str | None = None,
 ) -> FastAPI:
     config_file = data_dir / "settings.enc"
-    login_failures = 0
-    cooldown = 0.0
+    login_failures: dict[str, tuple[int, float]] = {}
 
     def get_settings():
         return Settings.model_validate(read_config(config_file, encryption_key) or {})
@@ -140,19 +157,26 @@ def create_app(  # noqa: C901
 
     @app.post("/setup/login")
     async def authenticate(request: Request):
-        nonlocal login_failures, cooldown
         values = await form(request)
-        if time.monotonic() < cooldown:
+        address = await client_address(request, proxy_host)
+        now = time.monotonic()
+        failures, expires = login_failures.get(address, (0, now))
+        if now >= expires:
+            failures, expires = 0, now + 60
+        if failures >= 5:
             return render(
                 request, "login", 429, error="Too many attempts. Try again in one minute."
             )
         if not same(values.get("password", ""), admin_password):
-            login_failures += 1
-            if login_failures >= 5:
-                cooldown = time.monotonic() + 60
-                login_failures = 0
+            if len(login_failures) >= 4096:
+                stale = [key for key, (_, deadline) in login_failures.items() if deadline <= now]
+                for key in stale:
+                    del login_failures[key]
+                if len(login_failures) >= 4096 and address not in login_failures:
+                    del login_failures[next(iter(login_failures))]
+            login_failures[address] = (failures + 1, expires)
             return render(request, "login", 401, error="Incorrect admin password.")
-        login_failures = 0
+        login_failures.pop(address, None)
         request.session.clear()
         request.session.update(authenticated=True, csrf=secrets.token_urlsafe(32))
         return redirect("trading")
@@ -317,4 +341,5 @@ def build_app():
         api_password=os.environ["FT_API_PASSWORD"],
         backtest_url=os.environ["BACKTEST_URL"],
         tls=os.environ["DECK_TLS"] == "true",
+        proxy_host="proxy",
     )

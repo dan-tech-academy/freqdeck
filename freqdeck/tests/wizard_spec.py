@@ -27,6 +27,7 @@ def browser(tmp_path):
         backtest_url="http://testserver:8082",
         tls=False,
         monitor_enabled=False,
+        proxy_host="127.0.0.1",
     )
     with TestClient(app, follow_redirects=False) as client:
         yield client, tmp_path / "settings.enc", key
@@ -72,6 +73,25 @@ def test_admin_session_and_csrf(browser):
     assert client.post("/setup/trading", data=trading_fields(token)).status_code == 403
     assert client.post("/setup/logout", data={"csrf": logged_in_token}).status_code == 303
     assert client.get("/setup/trading").status_code == 303
+
+
+def test_login_throttle_only_trusts_forwarded_addresses_from_proxy(browser):
+    client, _, _ = browser
+    values = {"csrf": csrf(client.get("/setup/login")), "password": "wrong"}
+    for index in range(5):
+        headers = {"x-forwarded-for": f"198.51.100.{index + 1}"}
+        assert client.post("/setup/login", data=values, headers=headers).status_code == 401
+    assert client.post("/setup/login", data=values, headers=headers).status_code == 429
+
+    with TestClient(client.app, follow_redirects=False, client=("127.0.0.1", 34567)) as proxy:
+        one = {"x-forwarded-for": "203.0.113.20"}
+        two = {"x-forwarded-for": "203.0.113.21"}
+        values["csrf"] = csrf(proxy.get("/setup/login"))
+        for _ in range(5):
+            assert proxy.post("/setup/login", data=values, headers=one).status_code == 401
+        assert proxy.post("/setup/login", data=values, headers=one).status_code == 429
+        values["password"] = "test-admin"
+        assert proxy.post("/setup/login", data=values, headers=two).status_code == 303
 
 
 def test_dry_default_encryption_and_sanitized_backtest(browser):
