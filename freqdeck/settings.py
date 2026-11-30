@@ -24,6 +24,8 @@ TIMEFRAME = "15m"
 
 
 class Settings(BaseModel):
+    """Store the wizard's trading and notification configuration."""
+
     exchange: str = "binance"
     api_key: str = Field(default="", max_length=512)
     api_secret: str = Field(default="", max_length=512)
@@ -41,6 +43,7 @@ class Settings(BaseModel):
     @field_validator("pairs")
     @classmethod
     def validate_pairs(cls, value: str) -> str:
+        """Normalize and validate the shape of the spot pair list."""
         pairs = list(dict.fromkeys(p.strip().upper() for p in value.split(",")))
         if not 1 <= len(pairs) <= 10 or not all(
             re.fullmatch(r"[A-Z0-9]{1,20}/USDT", p) for p in pairs
@@ -50,6 +53,7 @@ class Settings(BaseModel):
 
     @model_validator(mode="after")
     def validate_settings(self):
+        """Check exchange support, live credentials, and Telegram settings."""
         if self.exchange not in EXCHANGES or self.strategy not in STRATEGIES:
             raise ValueError("Select a supported exchange and bundled strategy.")
         if not self.dry_run and not (
@@ -68,10 +72,12 @@ class Settings(BaseModel):
 
     @property
     def bot_name(self) -> str:
+        """Return the bot name shown in FreqUI and checked by the monitor."""
         mode = "dry-run" if self.dry_run else "LIVE"
         return f"FreqDeck · {EXCHANGES[self.exchange]} · {mode}"
 
     def backtest_settings(self) -> dict:
+        """Return sanitized settings with a revision derived from the backtest config."""
         data = self.model_dump(mode="json", exclude={"revision"}) | {
             "dry_run": True,
             "api_key": "",
@@ -87,6 +93,7 @@ class Settings(BaseModel):
     def config(
         self, *, api_password: str, api_jwt: str, ws_token: str, backtest: bool = False
     ) -> dict:
+        """Generate the native Freqtrade config for trading or backtesting."""
         dry_run = self.dry_run or backtest
         config = {
             "dry_run": dry_run,
@@ -140,6 +147,7 @@ class Settings(BaseModel):
 
 
 def update_trading(current: Settings, values: dict) -> Settings:
+    """Validate submitted trading options while preserving applicable saved credentials."""
     exchange = values.get("exchange", "")
     if values.get("mode") not in ("dry", "live"):
         raise ValueError("Select dry-run or live mode.")
