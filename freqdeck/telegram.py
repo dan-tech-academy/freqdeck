@@ -28,11 +28,11 @@ async def telegram_call(client: httpx.AsyncClient, token: str, method: str, payl
     return result["result"]
 
 
-async def detect_chats(client: httpx.AsyncClient, token: str) -> list[dict]:
+async def detect_chats(client: httpx.AsyncClient, token: str) -> list[dict[str, str]]:
     updates = await telegram_call(
         client, token, "getUpdates", {"allowed_updates": ["message"], "limit": 100}
     )
-    chats = {}
+    chats: dict[str, dict[str, str]] = {}
     for item in reversed(updates):
         chat = item.get("message", {}).get("chat", {})
         if chat.get("type") not in {"private", "group", "supergroup"}:

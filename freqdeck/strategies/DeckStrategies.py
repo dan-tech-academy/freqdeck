@@ -20,11 +20,11 @@ class DeckProtection:
         ]
 
 
-class SampleStrategy(DeckProtection, UpstreamSampleStrategy):
+class SampleStrategy(DeckProtection, UpstreamSampleStrategy):  # type: ignore[override]
     pass
 
 
-class EmaCross(DeckProtection, IStrategy):
+class EmaCross(DeckProtection, IStrategy):  # type: ignore[override]
     INTERFACE_VERSION = 3
     timeframe = "15m"
     startup_candle_count = 60
@@ -50,7 +50,7 @@ class EmaCross(DeckProtection, IStrategy):
         return dataframe
 
 
-class RsiRecovery(DeckProtection, IStrategy):
+class RsiRecovery(DeckProtection, IStrategy):  # type: ignore[override]
     INTERFACE_VERSION = 3
     timeframe = "15m"
     startup_candle_count = 60
