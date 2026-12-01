@@ -301,6 +301,19 @@ def test_performance_renders_metrics_and_paginated_trade_history(browser, trade_
     assert calls.count("trades") > 5
 
 
+def test_performance_renders_when_total_profit_is_unavailable(browser, trade_api):
+    client, _, _ = browser
+    login(client)
+    transport, payloads, _, _ = trade_api
+    payloads["profit"].update(profit_all_coin=None, profit_all_percent=None)
+    with client.portal.wrap_async_context_manager(httpx.AsyncClient(transport=transport)) as mock:
+        client.app.state.http = mock
+        response = client.get("/setup/performance")
+
+    assert '<dt>Total PnL</dt><dd class="">— <small>—</small></dd>' in response.text
+    assert "52.00%" in response.text and "Trade history" in response.text
+
+
 def test_performance_empty_and_unavailable(browser, trade_api):
     client, _, _ = browser
     login(client)

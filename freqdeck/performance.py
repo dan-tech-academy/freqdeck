@@ -13,8 +13,8 @@ DAYS = 30
 
 
 class Profit(BaseModel):
-    profit_all_coin: float
-    profit_all_percent: float
+    profit_all_coin: float | None
+    profit_all_percent: float | None
     closed_trade_count: int
     winrate: float
     max_drawdown: float
