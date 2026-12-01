@@ -134,16 +134,19 @@ def _chart(values: list[float]) -> dict:
 
 class PerformanceAPI:
     def __init__(self, client: httpx.AsyncClient, base_url: str, password: str):
+        """Use the manager's HTTP client to access the trading bot."""
         self.client = client
         self.base_url = base_url
         self.auth = ("freqdeck", password)
 
     async def get(self, path: str, **params):
+        """Fetch JSON from a trading bot endpoint with manager credentials."""
         response = await self.client.get(f"{self.base_url}/{path}", params=params, auth=self.auth)
         response.raise_for_status()
         return response.json()
 
     async def open_count(self) -> int | None:
+        """Return the open trade count when the bot reports it."""
         try:
             return TradeCount.model_validate(await self.get("count")).current
         except (httpx.HTTPError, ValueError):
@@ -151,11 +154,13 @@ class PerformanceAPI:
             return None
 
     async def trades(self, offset: int, limit: int) -> TradePage:
+        """Fetch one page of closed trades, newest close first."""
         return TradePage.model_validate(
             await self.get("trades", offset=offset, limit=limit, order_by_id="false")
         )
 
     async def history(self, page: int, pair: str, outcome: str) -> tuple[list[Trade], bool, int]:
+        """Return a page of matching closed trades, its next-page flag, and its page number."""
         skip = (page - 1) * PAGE_SIZE
         if not pair and not outcome:
             result = await self.trades(skip, PAGE_SIZE)
@@ -183,6 +188,7 @@ class PerformanceAPI:
                 return rows, False, page
 
     async def report(self, page: int, pair: str, outcome: str) -> dict:
+        """Fetch and assemble the performance report for the requested history page."""
         async with asyncio.timeout(15):
             (
                 profit_data,
