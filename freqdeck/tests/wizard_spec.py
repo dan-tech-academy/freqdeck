@@ -1,5 +1,6 @@
 # ruff: noqa: S101, S105, S106
 import asyncio
+import base64
 import re
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
@@ -10,6 +11,7 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
+from freqdeck import performance
 from freqdeck.app import create_app
 from freqdeck.settings import Settings
 from freqdeck.storage import read_config
@@ -186,6 +188,143 @@ def test_wizard_allows_self_hosted_roboto(browser):
     font = client.get("/setup/static/fonts/roboto-latin-400-normal.woff2")
     assert font.status_code == 200
     assert font.content.startswith(b"wOF2")
+
+
+@pytest.fixture
+def trade_api(monkeypatch):
+    monkeypatch.setattr(performance, "SCAN_SIZE", 7)
+    now, earlier = "2026-10-20 10:00:00", "2026-10-19 10:00:00"
+    history = [
+        {
+            "trade_id": index,
+            "pair": "BTC/USDT" if index % 2 else "ETH/USDT",
+            "open_date": earlier,
+            "close_date": now,
+            "close_profit_abs": 2 if index % 2 else -1.5,
+            "close_profit_pct": 4 if index % 2 else -3,
+        }
+        for index in range(25, 0, -1)
+    ]
+    payloads = {
+        "profit": {
+            "profit_all_coin": 9.25,
+            "profit_all_percent": 0.93,
+            "closed_trade_count": len(history),
+            "winrate": 0.52,
+            "max_drawdown": 0.02,
+            "profit_factor": 1.44,
+        },
+        "daily": {
+            "stake_currency": "USDT",
+            "data": [
+                {"date": "2026-10-20", "abs_profit": 6, "trade_count": 15},
+                {"date": "2026-10-19", "abs_profit": -2, "trade_count": 10},
+            ],
+        },
+        "performance": [
+            {"pair": "BTC/USDT", "count": 13, "profit_abs": 26, "profit_pct": 52},
+            {"pair": "ETH/USDT", "count": 12, "profit_abs": -18, "profit_pct": -36},
+        ],
+        "status": [
+            {
+                "trade_id": 26,
+                "pair": "ETH/USDT",
+                "open_date": now,
+                "total_profit_abs": 1.25,
+                "total_profit_ratio": 0.025,
+            }
+        ],
+        "show_config": {"dry_run": True},
+        "count": {"current": 1},
+    }
+    calls = []
+
+    def handler(request):
+        assert request.url.host == "trade"
+        assert (
+            base64.b64decode(request.headers["Authorization"].removeprefix("Basic "))
+            == b"freqdeck:test-web"
+        )
+        endpoint = request.url.path.rsplit("/", 1)[-1]
+        calls.append(endpoint)
+        if endpoint == "trades":
+            offset, limit = (int(request.url.params[key]) for key in ("offset", "limit"))
+            assert request.url.params["order_by_id"] == "false"
+            return httpx.Response(
+                200, json={"trades": history[offset : offset + limit], "total_trades": len(history)}
+            )
+        result = payloads[endpoint]
+        return (
+            httpx.Response(result) if isinstance(result, int) else httpx.Response(200, json=result)
+        )
+
+    return httpx.MockTransport(handler), payloads, history, calls
+
+
+def test_performance_requires_login(browser):
+    client, _, _ = browser
+    assert client.get("/setup/performance").headers["location"] == "/setup/login"
+    response = client.get("/setup/performance", headers={"HX-Request": "true"})
+    assert response.headers["HX-Redirect"] == "/setup/login"
+
+
+def test_performance_renders_metrics_and_paginated_trade_history(browser, trade_api):
+    client, _, _ = browser
+    login(client)
+    transport, _, _, calls = trade_api
+    with client.portal.wrap_async_context_manager(httpx.AsyncClient(transport=transport)) as mock:
+        client.app.state.http = mock
+        first = client.get("/setup/performance")
+        hx = {"HX-Request": "true"}
+        next_page = client.get("/setup/performance?page=2", headers=hx)
+        restored = client.get(
+            "/setup/performance?page=2", headers=hx | {"HX-History-Restore-Request": "true"}
+        )
+        filtered = client.get("/setup/performance", params={"pair": "ETH/USDT", "outcome": "loss"})
+        last = client.get("/setup/performance?page=2&pair=ETH%2FUSDT&outcome=loss", headers=hx)
+
+    assert first.status_code == 200 and "Dry-run" in first.text
+    assert '<a href="/setup/performance" aria-current="page">Performance</a>' in first.text
+    assert "no-store" in first.headers["cache-control"] and 'hx-history="false"' in first.text
+    assert all(
+        metric in first.text for metric in ("+9.25 USDT", "+0.93%", "52.00%", "2.00%", "1.44")
+    )
+    assert "cumulative-title" in first.text and "daily-title" in first.text
+    assert "2026-10-19: -2.00 USDT" in first.text
+    assert "+26.00 USDT" in first.text
+    assert first.text.index("#26") < first.text.index("#25")
+    assert "<!doctype html>" not in next_page.text and "<!doctype html>" in restored.text
+    assert "#15" in next_page.text and "#26" not in next_page.text
+    assert filtered.text.count('<span class="badge neutral">Closed</span>') == 10
+    assert "#24" in filtered.text and "#25" not in filtered.text and "#26" not in filtered.text
+    assert last.text.count('<span class="badge neutral">Closed</span>') == 2 and "#2" in last.text
+    assert calls.count("trades") > 5
+
+
+def test_performance_empty_and_unavailable(browser, trade_api):
+    client, _, _ = browser
+    login(client)
+    transport, payloads, history, _ = trade_api
+    history.clear()
+    payloads["status"] = []
+    payloads["performance"] = []
+    payloads["daily"]["data"] = []
+    payloads["profit"]["closed_trade_count"] = 0
+    payloads["profit"]["profit_factor"] = "Infinity"
+    payloads["count"] = 502
+    payloads["show_config"]["dry_run"] = False
+    with client.portal.wrap_async_context_manager(httpx.AsyncClient(transport=transport)) as mock:
+        client.app.state.http = mock
+        empty = client.get("/setup/performance")
+        payloads["profit"] = 502
+        unavailable = client.get("/setup/performance", headers={"HX-Request": "true"})
+
+    assert 'class="badge live">Live' in empty.text
+    assert "No trades yet." in empty.text
+    assert "Profit factor" not in empty.text and "<polyline" not in empty.text
+    assert unavailable.status_code == 200
+    assert 'role="alert">Trade bot unavailable.' in unavailable.text
+    assert "Refresh" in unavailable.text
 
 
 def test_telegram_progress_depends_on_saved_trading_settings(browser):

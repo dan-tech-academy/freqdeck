@@ -46,6 +46,7 @@
   --hero: #eaf2ff;
   --hero-glow: #d3e5ff;
   --shadow: 0 8px 28px #151c3010;
+  --chart-bg: #f6f8fc;
   --radius: 1.5rem;
   --control: .8rem;
   --spacing: clamp(1rem, 4vw, 2rem);
@@ -72,6 +73,7 @@
     --hero: #1b2437;
     --hero-glow: #20385c;
     --shadow: 0 8px 28px #0003;
+    --chart-bg: #242830;
   }
 }
 
@@ -113,6 +115,7 @@ code { font-family: inherit; font-weight: 700; }
 .site-header nav a, .link { color: var(--secondary); font-size: .875rem; }
 .site-header nav a { text-decoration: none; }
 .site-header nav a:hover { text-decoration: underline; }
+.site-header nav [aria-current] { color: var(--accent); font-weight: 700; }
 
 .brand {
   display: inline-flex;
@@ -274,6 +277,71 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .back { display: inline-block; justify-self: start; margin-top: .4rem; font-size: .875rem; text-decoration: none; }
 .panel + .back { margin-top: 1rem; }
 
+.performance-shell { max-width: 70rem; }
+.report-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0;
+}
+
+.metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: transparent;
+  padding: 0;
+  gap: .75rem;
+}
+
+.metrics div {
+  display: grid;
+  gap: .3rem;
+  padding: clamp(.8rem, 2vw, 1.2rem);
+  background: var(--surface);
+  border-radius: var(--control);
+  box-shadow: var(--shadow);
+}
+
+.metrics dd { text-align: left; font-size: clamp(1.15rem, 3vw, 1.75rem); font-weight: 900; line-height: 1.2; }
+.metrics small { display: block; font-size: .875rem; font-weight: 700; margin-top: .3rem; }
+.gain { color: var(--success); }
+.loss { color: var(--danger); }
+.badge.neutral { color: var(--secondary); background: var(--field); }
+.report-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.chart-heading, .chart-dates { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .35rem .75rem; }
+.chart-dates, .report-empty { color: var(--secondary); font-size: .875rem; }
+.pnl-chart { width: 100%; height: auto; padding: .65rem; border-radius: var(--control); background: var(--chart-bg); }
+.pnl-line { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.pnl-point { fill: var(--accent); }
+.pnl-chart .gain { fill: var(--success); }
+.pnl-chart .loss { fill: var(--danger); }
+
+.report-table { width: 100%; border-collapse: separate; border-spacing: 0 .3rem; text-align: left; font-size: .9rem; }
+.report-table th, .report-table td { padding: .5rem .75rem; }
+.report-table thead { color: var(--secondary); }
+.report-table tbody tr { background: var(--field); }
+.report-table tbody tr > :first-child { border-radius: var(--control) 0 0 var(--control); }
+.report-table tbody tr > :last-child { border-radius: 0 var(--control) var(--control) 0; }
+.report-table small { color: var(--secondary); margin-inline-start: .2rem; font-weight: 400; }
+.mobile-label { display: none; }
+.history-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.history-filters label { flex: 1 1 9rem; max-width: 14rem; }
+.history-pages { justify-content: flex-end; color: var(--secondary); font-size: .875rem; }
+
+@media (max-width: 44rem) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-charts { grid-template-columns: 1fr; }
+  .report-table, .report-table tbody { display: block; }
+  .report-table thead { position: absolute; clip-path: inset(50%); block-size: 1px; inline-size: 1px; overflow: hidden; }
+  .report-table tbody { display: grid; gap: .65rem; }
+  .report-table tbody tr { display: grid; gap: .35rem; padding: .75rem; border-radius: var(--control); }
+  .report-table th, .report-table td { padding: 0; }
+  .report-table tbody td { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; overflow-wrap: anywhere; }
+  .mobile-label { display: inline; color: var(--secondary); }
+  .history-filters label { max-width: none; }
+}
+
 @keyframes page-in {
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
@@ -300,6 +368,9 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
     background: Highlight;
     color: HighlightText;
   }
+
+  .pnl-line { stroke: CanvasText; }
+  .pnl-point, .pnl-chart .gain, .pnl-chart .loss { fill: CanvasText; }
 
 }
 

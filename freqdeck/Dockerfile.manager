@@ -4,7 +4,7 @@ COPY requirements.in .
 RUN pip install --no-cache-dir -r requirements.in \
     && mkdir -p /var/lib/freqdeck /var/lib/freqdeck-backtest \
     && chown 1000:1000 /var/lib/freqdeck /var/lib/freqdeck-backtest
-COPY __init__.py app.py monitor.py settings.py storage.py telegram.py /app/freqdeck/
+COPY __init__.py app.py monitor.py performance.py settings.py storage.py telegram.py /app/freqdeck/
 COPY templates /app/freqdeck/templates
 COPY static /app/freqdeck/static
 USER 1000:1000

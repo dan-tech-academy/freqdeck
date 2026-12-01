@@ -7,7 +7,7 @@
 
 FreqDeck is a fork of [Freqtrade](https://github.com/freqtrade/freqtrade) for running a trading bot on your own Ubuntu VPS. It adds an installer and a lightweight setup wizard. Freqtrade still executes every order, manages Telegram trade notifications, and provides the official FreqUI dashboard and backtester.
 
-[Install](#install) · [Set up the bot](#set-up-the-bot) · [Backtest](#backtest) · [Screenshots](#screenshots) · [Operate and troubleshoot](#operate-and-troubleshoot) · [Upstream Freqtrade](#upstream-freqtrade)
+[Install](#install) · [Set up the bot](#set-up-the-bot) · [Performance and trade history](#performance-and-trade-history) · [Backtest](#backtest) · [Screenshots](#screenshots) · [Operate and troubleshoot](#operate-and-troubleshoot) · [Upstream Freqtrade](#upstream-freqtrade)
 
 ## Install
 
@@ -40,6 +40,10 @@ Open `http://127.0.0.1:8080/setup/` through the tunnel. For direct unencrypted I
 
 The drawdown setting uses Freqtrade's native **MaxDrawdown** equity protection. It looks back seven days at closed trades and locks new entries for up to 24 hours if drawdown exceeds the chosen percentage. It does not liquidate positions or guarantee a loss limit.
 
+## Performance and trade history
+
+Sign in to FreqDeck and choose **Performance** to see PnL, win rate, open and closed trade counts, drawdown, and per-pair results from your Freqtrade bot. The two charts show daily and cumulative realized PnL for the last 30 days (UTC). Use the pair and outcome filters to browse closed trades; open trades appear first when no outcome filter is selected. **Refresh** fetches the latest data without leaving the report.
+
 ## Backtest
 
 Open the separate **Backtest** URL and sign in with the same FreqUI credentials. In **Download data**, select the configured exchange, spot pairs, and the **15m** timeframe. Download enough candles to cover your test plus at least three extra days for strategy warmup. Once the download finishes, open **Backtest**, choose a date range, strategy, and **Enable protections** to simulate the drawdown lock, then start the run. FreqUI shows the results and saves run history. This service never receives live exchange credentials and uses its own data volume.
@@ -64,6 +68,12 @@ The setup wizard uses self-hosted Roboto and follows your system’s light or da
 | Setup complete | [View](freqdeck/screenshots/wizard/ready-light-desktop.png) | [View](freqdeck/screenshots/wizard/ready-dark-desktop.png) | [View](freqdeck/screenshots/wizard/ready-light-mobile.png) | [View](freqdeck/screenshots/wizard/ready-dark-mobile.png) |
 | Telegram error | [View](freqdeck/screenshots/wizard/telegram-error-light-desktop.png) | [View](freqdeck/screenshots/wizard/telegram-error-dark-desktop.png) | [View](freqdeck/screenshots/wizard/telegram-error-light-mobile.png) | [View](freqdeck/screenshots/wizard/telegram-error-dark-mobile.png) |
 | Live confirmation | [View](freqdeck/screenshots/wizard/live-confirmation-light-desktop.png) | [View](freqdeck/screenshots/wizard/live-confirmation-dark-desktop.png) | [View](freqdeck/screenshots/wizard/live-confirmation-light-mobile.png) | [View](freqdeck/screenshots/wizard/live-confirmation-dark-mobile.png) |
+
+The FreqDeck report below uses native Freqtrade dry-run history from OKX market data:
+
+![FreqDeck Performance and trade history](freqdeck/screenshots/performance/report-light-desktop.png)
+
+[Desktop dark](freqdeck/screenshots/performance/report-dark-desktop.png) · [Mobile light](freqdeck/screenshots/performance/report-light-mobile.png) · [Mobile dark](freqdeck/screenshots/performance/report-dark-mobile.png)
 
 The trading dashboard and backtesting screens below are native FreqUI. The sample run used EMA crossover on BTC/USDT and ETH/USDT at 15 minutes and returned **29 simulated trades, −10.36 USDT**:
 
