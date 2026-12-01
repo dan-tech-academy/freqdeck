@@ -1,7 +1,7 @@
 import asyncio
 import math
 from datetime import date
-from itertools import accumulate
+from itertools import accumulate, pairwise
 
 import httpx
 from pydantic import BaseModel, FiniteFloat, TypeAdapter
@@ -109,6 +109,37 @@ def _matches(trade: Trade, pair: str, outcome: str) -> bool:
     return amount is not None and (amount > 0 if outcome == "win" else amount < 0)
 
 
+def _monotone_path(points: list[tuple[float, float]]) -> str:
+    pairs = list(pairwise(points))
+    widths = [right[0] - left[0] for left, right in pairs]
+    slopes = [
+        (right[1] - left[1]) / width for (left, right), width in zip(pairs, widths, strict=True)
+    ]
+    tangents = [slopes[0]]
+    # Steffen's monotone tangents flatten extrema and limit each segment to its data range.
+    for (h0, h1), (s0, s1) in zip(pairwise(widths), pairwise(slopes), strict=True):
+        weighted = (s0 * h1 + s1 * h0) / (h0 + h1)
+        tangent = 0.0
+        if s0 * s1 > 0:
+            tangent = math.copysign(min(2 * abs(s0), 2 * abs(s1), abs(weighted)), s0)
+        tangents.append(tangent)
+    tangents.append(slopes[-1])
+    if len(slopes) > 1:
+        tangents[0] = (3 * slopes[0] - tangents[1]) / 2
+        tangents[-1] = (3 * slopes[-1] - tangents[-2]) / 2
+
+    start_x, start_y = points[0]
+    commands = [f"M {start_x},{start_y}"]
+    for ((x0, y0), (x1, y1)), (t0, t1), width in zip(
+        pairs, pairwise(tangents), widths, strict=True
+    ):
+        dx = width / 3
+        commands.append(
+            f"C {x0 + dx:.6f},{y0 + t0 * dx:.6f} {x1 - dx:.6f},{y1 - t1 * dx:.6f} {x1},{y1}"
+        )
+    return " ".join(commands)
+
+
 def _chart(values: list[float]) -> dict:
     width, height = 520, 150
     high, low = max(0, *values), min(0, *values)
@@ -123,7 +154,7 @@ def _chart(values: list[float]) -> dict:
     points = [(round((i + 0.5) * slot, 2), y(value)) for i, value in enumerate(values)]
     return {
         "latest": points[-1],
-        "line": " ".join(f"{x},{py}" for x, py in [(0, points[0][1]), *points]),
+        "line": _monotone_path([(0, points[0][1]), *points]),
         "bars": [
             (round(x - slot * 0.33, 2), min(py, zero), abs(py - zero), value)
             for (x, py), value in zip(points, values, strict=True)
