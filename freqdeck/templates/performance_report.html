@@ -31,7 +31,7 @@
       {% if report.charts %}
       <svg class="pnl-chart" viewBox="-6 -7 532 164" role="img" aria-labelledby="cumulative-title">
         <title id="cumulative-title">Cumulative realized PnL from {{ report.charts.start }} to {{ report.charts.end }}: {{ number(report.charts.sum, ' ' ~ report.currency, signed=True) }}</title>
-        <polyline points="{{ report.charts.cumulative.line }}" fill="none" class="pnl-line"/>
+        <path d="{{ report.charts.cumulative.line }}" fill="none" class="pnl-line"/>
         <circle cx="{{ report.charts.cumulative.latest[0] }}" cy="{{ report.charts.cumulative.latest[1] }}" r="4" class="pnl-point"/>
       </svg>
       {{ chart_dates() }}

@@ -261,6 +261,23 @@ def trade_api(monkeypatch):
     return httpx.MockTransport(handler), payloads, history, calls
 
 
+def test_cumulative_curve_interpolates_points_without_overshoot():
+    points = [(0, 2), (3, 2), (6, 4), (12, 13), (15, 5), (18, 5)]
+    move, *commands = performance._monotone_path(points).split(" C ")
+    assert move == "M 0,2"
+    previous_slope = None
+    for start, end, command in zip(points[:-1], points[1:], commands, strict=True):
+        first, second, anchor = [tuple(map(float, point.split(","))) for point in command.split()]
+        assert anchor == end
+        assert start[0] < first[0] < second[0] < end[0]
+        low, high = sorted((start[1], end[1]))
+        assert low <= first[1] <= high and low <= second[1] <= high
+        outgoing_slope = (first[1] - start[1]) / (first[0] - start[0])
+        if previous_slope is not None:
+            assert outgoing_slope == pytest.approx(previous_slope)
+        previous_slope = (end[1] - second[1]) / (end[0] - second[0])
+
+
 def test_performance_requires_login(browser):
     client, _, _ = browser
     assert client.get("/setup/performance").headers["location"] == "/setup/login"
@@ -290,6 +307,7 @@ def test_performance_renders_metrics_and_paginated_trade_history(browser, trade_
         metric in first.text for metric in ("+9.25 USDT", "+0.93%", "52.00%", "2.00%", "1.44")
     )
     assert "cumulative-title" in first.text and "daily-title" in first.text
+    assert re.search(r'<path d="M [^"]+ C [^"]+" fill="none" class="pnl-line"', first.text)
     assert "2026-10-19: -2.00 USDT" in first.text
     assert "+26.00 USDT" in first.text
     assert first.text.index("#26") < first.text.index("#25")
@@ -347,7 +365,7 @@ def test_performance_empty_and_unavailable(browser, trade_api):
 
     assert 'class="badge live">Live' in empty.text
     assert "No trades yet." in empty.text
-    assert "Profit factor" not in empty.text and "<polyline" not in empty.text
+    assert "Profit factor" not in empty.text and 'class="pnl-line"' not in empty.text
     assert unavailable.status_code == 200
     assert 'role="alert">Trade bot unavailable.' in unavailable.text
     assert "Refresh" in unavailable.text

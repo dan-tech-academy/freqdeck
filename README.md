@@ -69,7 +69,7 @@ The setup wizard uses self-hosted Roboto and follows your system’s light or da
 | Telegram error | [View](freqdeck/screenshots/wizard/telegram-error-light-desktop.png) | [View](freqdeck/screenshots/wizard/telegram-error-dark-desktop.png) | [View](freqdeck/screenshots/wizard/telegram-error-light-mobile.png) | [View](freqdeck/screenshots/wizard/telegram-error-dark-mobile.png) |
 | Live confirmation | [View](freqdeck/screenshots/wizard/live-confirmation-light-desktop.png) | [View](freqdeck/screenshots/wizard/live-confirmation-dark-desktop.png) | [View](freqdeck/screenshots/wizard/live-confirmation-light-mobile.png) | [View](freqdeck/screenshots/wizard/live-confirmation-dark-mobile.png) |
 
-The FreqDeck report below uses native Freqtrade dry-run history from OKX market data:
+The FreqDeck demo below uses Freqtrade backtest history from OKX market data and two open dry-run trades:
 
 ![FreqDeck Performance and trade history](freqdeck/screenshots/performance/report-light-desktop.png)
 
