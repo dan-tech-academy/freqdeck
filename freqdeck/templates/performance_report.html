@@ -1,0 +1,110 @@
+{% macro url(page) -%}
+/setup/performance?{{ {'pair': pair, 'outcome': outcome, 'page': page}|urlencode }}
+{%- endmacro %}
+{% macro tone(amount) %}{{ "gain" if amount is not none and amount > 0 else "loss" if amount is not none and amount < 0 else "" }}{% endmacro %}
+{% macro chart_dates() %}
+<div class="chart-dates"><span>{{ report.charts.start }}</span><span>{{ report.charts.end }}</span></div>
+{% endmacro %}
+<div id="performance-report" class="stack" hx-history="false">
+  <section class="intro report-intro">
+    <h1>Performance</h1>
+    <div class="actions">
+      {% if report %}<span class="badge{% if not report.dry_run %} live{% endif %}">{{ "Dry-run" if report.dry_run else "Live" }}</span>{% endif %}
+      <a class="button" href="{{ url(history_page) }}" hx-get="{{ url(history_page) }}" hx-target="#performance-report" hx-swap="outerHTML" hx-disabled-elt="this">Refresh</a>
+    </div>
+  </section>
+  {% if not report %}
+  <div class="panel"><p class="notice error" role="alert">Trade bot unavailable.</p></div>
+  {% else %}
+  <dl class="metrics" aria-label="Trading metrics">
+    <div><dt>Total PnL</dt><dd class="{{ tone(report.profit.profit_all_coin) }}">{{ number(report.profit.profit_all_coin, ' ' ~ report.currency, signed=True) }} <small>{{ number(report.profit.profit_all_percent, '%', signed=True) }}</small></dd></div>
+    <div><dt>Win rate</dt><dd>{{ number(report.profit.winrate * 100 if report.profit.closed_trade_count else none, '%') }}</dd></div>
+    <div><dt>Closed trades</dt><dd>{{ report.profit.closed_trade_count }}</dd></div>
+    <div><dt>Open trades</dt><dd>{{ report.open_count }}</dd></div>
+    <div><dt>Max drawdown</dt><dd>{{ number(report.profit.max_drawdown * 100 if report.profit.closed_trade_count else none, '%') }}</dd></div>
+    {% set factor = number(report.profit.profit_factor) %}
+    {% if report.profit.closed_trade_count and factor != "—" %}<div><dt>Profit factor</dt><dd>{{ factor }}</dd></div>{% endif %}
+  </dl>
+  <div class="report-charts">
+    <section class="panel stack">
+      <div class="chart-heading"><h2>Cumulative PnL · 30d</h2>{% if report.charts %}<strong class="{{ tone(report.charts.sum) }}">{{ number(report.charts.sum, ' ' ~ report.currency, signed=True) }}</strong>{% endif %}</div>
+      {% if report.charts %}
+      <svg class="pnl-chart" viewBox="-6 -7 532 164" role="img" aria-labelledby="cumulative-title">
+        <title id="cumulative-title">Cumulative realized PnL from {{ report.charts.start }} to {{ report.charts.end }}: {{ number(report.charts.sum, ' ' ~ report.currency, signed=True) }}</title>
+        <polyline points="{{ report.charts.cumulative.line }}" fill="none" class="pnl-line"/>
+        <circle cx="{{ report.charts.cumulative.latest[0] }}" cy="{{ report.charts.cumulative.latest[1] }}" r="4" class="pnl-point"/>
+      </svg>
+      {{ chart_dates() }}
+      {% else %}<p class="report-empty">No closed trades in the last 30 days.</p>{% endif %}
+    </section>
+    <section class="panel stack">
+      <div class="chart-heading"><h2>Daily PnL · 30d</h2></div>
+      {% if report.charts %}
+      <svg class="pnl-chart" viewBox="-6 -7 532 164" role="img" aria-labelledby="daily-title">
+        <title id="daily-title">Daily realized PnL from {{ report.charts.start }} to {{ report.charts.end }}</title>
+        {% for x, y, height, value in report.charts.daily.bars %}
+        {% if height %}<rect x="{{ x }}" y="{{ y }}" width="{{ report.charts.daily.bar_width }}" height="{{ height }}" rx="2" class="{{ tone(value) }}">
+          <title>{{ report.charts.dates[loop.index0] }}: {{ number(value, ' ' ~ report.currency, signed=True) }}</title>
+        </rect>
+        {% endif %}
+        {% endfor %}
+      </svg>
+      {{ chart_dates() }}
+      {% else %}<p class="report-empty">No closed trades in the last 30 days.</p>{% endif %}
+    </section>
+  </div>
+  <section class="panel stack">
+    <h2>Pair performance</h2>
+    {% if report.pairs %}
+    <table class="report-table">
+      <thead><tr><th scope="col">Pair</th><th scope="col">Closed trades</th><th scope="col">PnL</th><th scope="col">Return</th></tr></thead>
+      <tbody>{% for row in report.pairs %}
+        <tr>
+          <th scope="row">{{ row.pair }}</th>
+          <td><span class="mobile-label" aria-hidden="true">Closed trades</span>{{ row.count }}</td>
+          <td class="{{ tone(row.profit_abs) }}"><span class="mobile-label" aria-hidden="true">PnL</span>{{ number(row.profit_abs, ' ' ~ report.currency, signed=True) }}</td>
+          <td class="{{ tone(row.profit_pct) }}"><span class="mobile-label" aria-hidden="true">Return</span>{{ number(row.profit_pct, '%', signed=True) }}</td>
+        </tr>
+      {% endfor %}</tbody>
+    </table>
+    {% else %}<p class="report-empty">No closed trades.</p>{% endif %}
+  </section>
+  <section class="panel stack">
+    <h2>Trade history</h2>
+    <form method="get" action="/setup/performance" class="history-filters" hx-get="/setup/performance" hx-target="#performance-report" hx-swap="outerHTML" hx-push-url="true">
+      <label>Pair <select name="pair">
+        <option value="">All pairs</option>
+        {% for option in report.pair_options %}<option value="{{ option }}"{% if option == pair %} selected{% endif %}>{{ option }}</option>{% endfor %}
+      </select></label>
+      <label>Outcome <select name="outcome">
+        <option value="">All outcomes</option>
+        <option value="win"{% if outcome == "win" %} selected{% endif %}>Wins</option>
+        <option value="loss"{% if outcome == "loss" %} selected{% endif %}>Losses</option>
+      </select></label>
+      <button type="submit">Apply filters</button>
+    </form>
+    {% if report.rows %}
+    <table class="report-table history-table">
+      <thead><tr><th scope="col">Pair</th><th scope="col">Status</th><th scope="col">Opened · UTC</th><th scope="col">Closed · UTC</th><th scope="col">PnL</th><th scope="col">Return</th></tr></thead>
+      <tbody>{% for row in report.rows %}
+        <tr>
+          <th scope="row">{{ row.pair }} <small>#{{ row.id }}</small></th>
+          <td><span class="mobile-label" aria-hidden="true">Status</span><span class="badge{% if row.state == 'Closed' %} neutral{% endif %}">{{ row.state }}</span></td>
+          <td><span class="mobile-label" aria-hidden="true">Opened · UTC</span>{{ row.opened }}</td>
+          <td><span class="mobile-label" aria-hidden="true">Closed · UTC</span>{{ row.closed }}</td>
+          <td class="{{ tone(row.amount) }}"><span class="mobile-label" aria-hidden="true">PnL</span>{{ number(row.amount, ' ' ~ report.currency, signed=True) }}</td>
+          <td class="{{ tone(row.percent) }}"><span class="mobile-label" aria-hidden="true">Return</span>{{ number(row.percent, '%', signed=True) }}</td>
+        </tr>
+      {% endfor %}</tbody>
+    </table>
+    {% else %}<p class="report-empty">{{ "No matching trades." if pair or outcome else "No trades yet." }}</p>{% endif %}
+    {% if history_page > 1 or report.has_next %}
+    <nav class="actions history-pages" aria-label="Trade history pages">
+      {% if history_page > 1 %}<a class="button" href="{{ url(history_page - 1) }}" hx-get="{{ url(history_page - 1) }}" hx-target="#performance-report" hx-swap="outerHTML" hx-push-url="true">Previous</a>{% endif %}
+      <span>Page {{ history_page }}</span>
+      {% if report.has_next %}<a class="button" href="{{ url(history_page + 1) }}" hx-get="{{ url(history_page + 1) }}" hx-target="#performance-report" hx-swap="outerHTML" hx-push-url="true">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>

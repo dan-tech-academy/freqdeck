@@ -8,16 +8,18 @@ import uuid
 from contextlib import asynccontextmanager, suppress
 from ipaddress import ip_address
 from pathlib import Path
+from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.middleware.sessions import SessionMiddleware
 
 from .monitor import monitor
+from .performance import PerformanceAPI, format_number
 from .settings import EXCHANGES, STRATEGIES, Settings, check_exchange_pairs, update_trading
 from .storage import read_config, write_config
 from .telegram import TelegramError, detect_chats, send_message, telegram_call
@@ -26,6 +28,7 @@ from .telegram import TelegramError, detect_chats, send_message, telegram_call
 PACKAGE = Path(__file__).parent
 templates = Jinja2Templates(directory=PACKAGE / "templates")
 TELEGRAM_TEST = "FreqDeck is connected. This is a test notification."
+TRADE_API = "http://trade:8080/api/v1"
 
 
 def same(left: str, right: str) -> bool:
@@ -94,7 +97,7 @@ def create_app(  # noqa: C901
                     monitor(
                         client,
                         get_settings,
-                        "http://trade:8080/api/v1",
+                        TRADE_API,
                         api_password,
                         data_dir / "monitor.json",
                     )
@@ -340,6 +343,38 @@ def create_app(  # noqa: C901
             pairs=current.pairs,
             telegram=bool(current.telegram_token),
         )
+
+    @app.get("/setup/performance")
+    async def performance(
+        request: Request,
+        page: int = Query(1, ge=1, le=100_000),
+        pair: str = Query("", max_length=64),
+        outcome: Literal["", "win", "loss"] = "",
+    ):
+        partial = (
+            request.headers.get("HX-Request") == "true"
+            and request.headers.get("HX-History-Restore-Request") != "true"
+        )
+        if not signed_in(request):
+            if partial:
+                return Response(headers={"HX-Redirect": "/setup/login"})
+            return redirect("login")
+        try:
+            api = PerformanceAPI(request.app.state.http, TRADE_API, api_password)
+            report = await api.report(page, pair, outcome)
+        except (httpx.HTTPError, TimeoutError, ValueError):
+            report = None
+        response = render(
+            request,
+            "performance_report" if partial else "performance",
+            report=report,
+            history_page=report["page"] if report else page,
+            pair=pair,
+            outcome=outcome,
+            number=format_number,
+        )
+        response.headers["Vary"] = "HX-Request, HX-History-Restore-Request"
+        return response
 
     return app
 
