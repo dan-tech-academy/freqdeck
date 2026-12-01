@@ -314,6 +314,19 @@ def test_performance_renders_when_total_profit_is_unavailable(browser, trade_api
     assert "52.00%" in response.text and "Trade history" in response.text
 
 
+def test_performance_renders_zero_return_for_breakeven_trade(browser, trade_api):
+    client, _, _ = browser
+    login(client)
+    transport, _, history, _ = trade_api
+    history[0].update(close_profit_abs=0, close_profit_pct=None, profit_ratio=0)
+    with client.portal.wrap_async_context_manager(httpx.AsyncClient(transport=transport)) as mock:
+        client.app.state.http = mock
+        response = client.get("/setup/performance")
+
+    row = response.text.split("<small>#25</small>", 1)[1].split("</tr>", 1)[0]
+    assert '<span class="mobile-label" aria-hidden="true">Return</span>0.00%' in row
+
+
 def test_performance_empty_and_unavailable(browser, trade_api):
     client, _, _ = browser
     login(client)

@@ -46,6 +46,7 @@ class Trade(BaseModel):
     close_date: str | None = None
     close_profit_abs: float | None = None
     close_profit_pct: float | None = None
+    profit_ratio: float | None = None
     total_profit_abs: float | None = None
     total_profit_ratio: float | None = None
 
@@ -86,6 +87,8 @@ def _ratio_percent(value: float | None) -> float | None:
 def _trade_row(trade: Trade, *, is_open: bool) -> dict:
     amount = trade.total_profit_abs if is_open else trade.close_profit_abs
     percent = _ratio_percent(trade.total_profit_ratio) if is_open else trade.close_profit_pct
+    if not is_open and percent is None:
+        percent = _ratio_percent(trade.profit_ratio)
     return {
         "id": trade.trade_id,
         "pair": trade.pair,
