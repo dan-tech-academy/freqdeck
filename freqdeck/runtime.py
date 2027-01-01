@@ -50,7 +50,11 @@ def main(mode: str) -> int:
         while not stopping and process.poll() is None:
             time.sleep(1)
             updated = read_config(source, key)
-            if updated is None or updated.get("revision") != settings.revision:
+            if (
+                updated is None
+                or updated.get("revision") != settings.revision
+                or updated.get("profile_id", "default") != settings.profile_id
+            ):
                 break
     finally:
         if process.poll() is None:

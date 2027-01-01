@@ -270,11 +270,20 @@ def test_pro_profiles_limit_switch_persistence_and_deletion(tmp_path, signing_ke
         assert not active_path.exists() and not backtest_path.exists()
         assert set_trading(client, token, profile_id="default").status_code == 409
         assert set_trading(client, token, strategy="AtrBreakout", stake="25").status_code == 303
-        assert read_config(active_path, key)["strategy"] == "AtrBreakout"
+        swing_settings = Settings.model_validate(read_config(active_path, key))
+        config_secrets = {"api_password": "web", "api_jwt": "jwt", "ws_token": "ws"}
+        assert swing_settings.strategy == "AtrBreakout"
+        assert swing_settings.config(**config_secrets)["db_url"] == (
+            f"sqlite:////freqtrade/user_data/tradesv3-{swing}.sqlite"
+        )
+        assert "db_url" not in swing_settings.config(**config_secrets, backtest=True)
         assert profile_action(client, token, "switch", profile_id="default").status_code == 303
         active = read_config(active_path, key)
         assert active["revision"] != "existing" and active["stake"] == "75"
         assert active["api_key"] == "sample-private-credential"
+        assert Settings.model_validate(active).config(**config_secrets)["db_url"] == (
+            "sqlite:////freqtrade/user_data/binance.dryrun.sqlite"
+        )
         assert read_config(backtest_path, key)["api_key"] == ""
         assert profile_action(client, token, "delete", profile_id=swing).status_code == 303
         assert swing not in read_config(profile_path, key)["entries"]

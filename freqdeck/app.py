@@ -157,6 +157,7 @@ def create_app(  # noqa: C901
 
     def save_active_settings(settings: Settings) -> None:
         book = profiles.load()
+        settings = settings.model_copy(update={"profile_id": book.active})
         save_settings(settings)
         book.entries[book.active].settings = settings
         profiles.save(book)
@@ -591,6 +592,8 @@ def create_app(  # noqa: C901
                 elif action == "switch":
                     settings = book.select(profile_id)
                     if settings is not None:
+                        settings = settings.model_copy(update={"profile_id": profile_id})
+                        book.entries[profile_id].settings = settings
                         save_settings(settings)
                 else:
                     book.delete(profile_id)

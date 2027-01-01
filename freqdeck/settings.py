@@ -54,6 +54,7 @@ class Settings(BaseModel):
     telegram_token: str = Field(default="", max_length=128)
     telegram_chat_id: str = Field(default="", max_length=20)
     revision: str = ""
+    profile_id: str = Field(default="default", pattern=r"^(default|[0-9a-f]{32})$")
 
     @field_validator("pairs")
     @classmethod
@@ -93,7 +94,7 @@ class Settings(BaseModel):
 
     def backtest_settings(self) -> dict:
         """Return sanitized settings with a revision derived from the backtest config."""
-        data = self.model_dump(mode="json", exclude={"revision"}) | {
+        data = self.model_dump(mode="json", exclude={"profile_id", "revision"}) | {
             "dry_run": True,
             "api_key": "",
             "api_secret": "",
@@ -148,6 +149,8 @@ class Settings(BaseModel):
         }
         if not backtest:
             db_name = f"{self.exchange}.{'dryrun' if dry_run else 'live'}.sqlite"
+            if self.profile_id != "default":
+                db_name = f"tradesv3-{self.profile_id}.sqlite"
             config.update(
                 initial_state="stopped",
                 db_url=f"sqlite:////freqtrade/user_data/{db_name}",
