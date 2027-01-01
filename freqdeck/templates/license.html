@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}License{% endblock %}
+{% block layout %}compact{% endblock %}
+{% block body %}
+<section class="intro"><h1>License</h1></section>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<section class="panel stack">
+  <h2>Current plan: {{ "Pro" if license else "Free" }}</h2>
+  {% if license %}
+  <dl>
+    <div><dt>Licensed to</dt><dd>{{ license.email }}</dd></div>
+    <div><dt>Expiration</dt><dd>{{ license.expiry }}</dd></div>
+  </dl>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" name="action" value="deactivate">Deactivate license</button>
+  </form>
+  {% endif %}
+</section>
+<section class="panel stack">
+  <h2>What Pro unlocks</h2>
+  <p>Use MACD Trend, Bollinger Mean Reversion, and ATR Breakout strategies. Save up to five bot profiles and switch between them from the dashboard.</p>
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>License key <input type="password" name="key" maxlength="{{ max_key_length }}" autocomplete="off" required></label>
+    <div class="actions"><button class="primary" type="submit" name="action" value="activate">{{ "Replace license" if license else "Activate Pro" }}</button></div>
+  </form>
+</section>
+{% endblock %}

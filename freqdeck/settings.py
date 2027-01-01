@@ -9,6 +9,17 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 EXCHANGES = {"binance": "Binance", "okx": "OKX", "bybit": "Bybit"}
+PRO_STRATEGIES = {
+    "MacdTrend": ("MACD Trend", "Follows a MACD crossover above the 200-period EMA."),
+    "BollingerMeanReversion": (
+        "Bollinger Mean Reversion",
+        "Looks for a rebound after an oversold close below the lower Bollinger Band.",
+    ),
+    "AtrBreakout": (
+        "ATR Breakout",
+        "Trades a Donchian channel breakout when ATR confirms enough volatility.",
+    ),
+}
 STRATEGIES = {
     "SampleStrategy": ("Freqtrade sample", "The example strategy shipped by upstream Freqtrade."),
     "EmaCross": (
@@ -19,8 +30,12 @@ STRATEGIES = {
         "RSI recovery",
         "Looks for a rebound after the 14-period RSI leaves oversold territory.",
     ),
-}
+} | PRO_STRATEGIES
 TIMEFRAME = "15m"
+
+
+class ProStrategyRequired(ValueError):
+    pass
 
 
 class Settings(BaseModel):
@@ -146,9 +161,11 @@ class Settings(BaseModel):
         return config
 
 
-def update_trading(current: Settings, values: dict) -> Settings:
+def update_trading(current: Settings, values: dict, *, pro: bool = False) -> Settings:
     """Validate submitted trading options while preserving applicable saved credentials."""
     exchange = values.get("exchange", "")
+    if values.get("strategy") in PRO_STRATEGIES and not pro:
+        raise ProStrategyRequired("This strategy requires FreqDeck Pro.")
     if values.get("mode") not in ("dry", "live"):
         raise ValueError("Select dry-run or live mode.")
     dry_run = values.get("mode") != "live"
