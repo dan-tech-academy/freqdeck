@@ -30,9 +30,9 @@
       <label>Trading pairs <input name="pairs" value="{{ values.pairs }}" required maxlength="250"></label>
     </div>
     <div class="grid">
-      <label>API key <input type="password" name="api_key" autocomplete="off" maxlength="512"></label>
-      <label>API secret <input type="password" name="api_secret" autocomplete="off" maxlength="512"></label>
-      <label>Passphrase (OKX only) <input type="password" name="passphrase" autocomplete="off" maxlength="512"></label>
+      {% for name, label in [("api_key", "API key"), ("api_secret", "API secret"), ("passphrase", "Passphrase (OKX only)")] %}
+      <label>{{ label }} <input type="password" name="{{ name }}" autocomplete="off" maxlength="512"{% if secret_previews[name] %} placeholder="Saved: {{ secret_previews[name] }}"{% endif %}></label>
+      {% endfor %}
     </div>
   </section>
   <section class="panel stack">

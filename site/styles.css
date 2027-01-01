@@ -43,6 +43,15 @@
   --radius: 1.5rem;
   --control: .8rem;
   --gutter: clamp(1rem, 4vw, 3rem);
+  --space-xs: .375rem;
+  --space-sm: .75rem;
+  --space-md: 1rem;
+  --space-lg: 1.25rem;
+  --space-xl: clamp(1.25rem, 3vw, 2rem);
+  --space-section: clamp(2.75rem, 7vw, 5.5rem);
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --quick: 200ms;
+  --enter: 520ms;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -86,11 +95,11 @@ code { font: inherit; font-weight: 700; }
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: .75rem 1.5rem;
-  padding-block: 1.25rem;
+  gap: var(--space-sm) var(--space-xl);
+  padding-block: var(--space-lg);
 }
 
-.site-header nav, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1rem; }
+.site-header nav, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm); }
 .site-header a { color: var(--ink); font-weight: 500; text-decoration: none; }
 .site-header nav a:hover { color: var(--accent); text-decoration: underline; }
 .site-header .brand { display: inline-flex; align-items: center; gap: .65rem; font-size: 1.25rem; font-weight: 900; }
@@ -150,19 +159,19 @@ picture, img { display: block; }
 figure img { width: 100%; height: auto; }
 figcaption { font-size: .875rem; margin-top: .7rem; }
 
-.section { padding-block: clamp(2.75rem, 7vw, 5.5rem) 0; }
-.section h2 { margin-bottom: 1.4rem; }
-.section-intro { margin: -.45rem 0 1.4rem; }
-.features { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .9rem; }
+.section { margin-top: var(--space-section); scroll-margin-top: var(--space-lg); }
+.section h2 { margin-bottom: var(--space-lg); }
+.section-intro { margin: calc(-1 * var(--space-xs)) 0 var(--space-lg); }
+.features { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-md); }
 .features article {
   grid-column: span 2;
   background: var(--surface);
   border-radius: var(--radius);
-  padding: clamp(1.15rem, 2.6vw, 2rem);
+  padding: var(--space-xl);
 }
 
 .features article:nth-child(n + 4) { grid-column: span 3; }
-.features p, .steps p { margin-top: .45rem; }
+.features p, .steps p { margin-top: var(--space-xs); }
 .quickstart { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 2rem clamp(2rem, 7vw, 6rem); }
 .steps { padding-inline-start: 1.75rem; }
 .steps li { padding-inline-start: .3rem; margin-bottom: 1.1rem; }
@@ -185,8 +194,8 @@ thead th { font-size: 1.2rem; }
 thead span { display: block; font-size: .875rem; font-weight: 500; color: var(--secondary); }
 tbody tr:nth-child(even) { background: var(--field); }
 td { color: var(--secondary); }
-.pricing-actions { margin-top: 1.25rem; }
-.note { margin-top: .75rem; font-size: .875rem; }
+.pricing-actions { margin-top: var(--space-lg); }
+.note { margin-top: var(--space-sm); font-size: .875rem; }
 
 .faq { max-width: 52rem; }
 details { background: var(--surface); border-radius: var(--control); margin-top: .55rem; padding: .7rem 1rem; }
@@ -194,6 +203,37 @@ summary { padding-block: .15rem; font-weight: 700; cursor: pointer; }
 details p { margin: .45rem 0 .15rem; }
 .site-footer { margin-top: clamp(2rem, 6vw, 4rem); font-size: .875rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@keyframes rise-in {
+  from { opacity: .65; transform: translateY(.65rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .hero-copy, .hero-shot { animation: rise-in var(--enter) var(--spring) backwards; }
+  .hero-shot { animation-delay: 90ms; }
+
+  :is(.button, .command button, .site-header a, .features article, details) {
+    transition: translate var(--quick) var(--spring), scale var(--quick) var(--spring);
+  }
+
+  @media (hover: hover) {
+    :is(.button, .command button, .site-header a, .features article, details):hover { translate: 0 -2px; }
+  }
+
+  :is(.button, .command button, .site-header a, details:has(summary:active)):active { translate: 0; scale: .985; }
+
+  @supports (animation-timeline: view()) {
+    .section {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+      animation-timing-function: var(--spring);
+    }
+    .section:focus-within { animation: none; }
+  }
+}
 
 @media (max-width: 52rem) {
   .hero, .quickstart { grid-template-columns: minmax(0, 1fr); }

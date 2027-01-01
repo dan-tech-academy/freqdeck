@@ -22,7 +22,7 @@
   <input type="hidden" name="profile_id" value="{{ profile_id }}">
   <h2>Bot connection</h2>
   <div class="grid">
-    <label>Bot token <input type="password" name="telegram_token" autocomplete="off" maxlength="128" {% if enabled %}placeholder="Leave blank to keep saved token"{% endif %}></label>
+    <label>Bot token <input type="password" name="telegram_token" autocomplete="off" maxlength="128"{% if token_preview %} placeholder="Saved: {{ token_preview }}"{% endif %}></label>
     <label>Chat ID <input name="telegram_chat_id" value="{{ chat_id }}" maxlength="20" autocomplete="off" placeholder="e.g. 123456789"></label>
   </div>
   <div class="actions">

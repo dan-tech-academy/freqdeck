@@ -1,7 +1,5 @@
 # ruff: noqa: S101, S105
 import base64
-import html
-import json
 import re
 import stat
 import time
@@ -339,18 +337,24 @@ def test_frequi_handoff_uses_native_api_tokens_after_sign_in(tmp_path, upstream)
     with TestClient(make_app(tmp_path), follow_redirects=False) as client:
         assert client.get("/setup/frequi").headers["location"] == "/setup/login"
         assert client.get("/setup/frequi/backtest").status_code == 401
+        assert client.get("/setup/frequi/session").status_code == 401
+        assert client.get("/setup/frequi/backtest/session").status_code == 401
         assert not calls
         login(client)
         page = client.get("/setup/frequi")
         assert page.headers["cache-control"] == "no-store"
         assert "/setup/static/frequi.js" in page.text and API_PASSWORD not in page.text
-        entry = json.loads(html.unescape(re.search(r'data-entry="([^"]+)"', page.text)[1]))
+        assert "accessToken" not in page.text and "refreshToken" not in page.text
+        session = client.get("/setup/frequi/session")
+        assert session.headers["cache-control"] == "no-store"
+        entry = session.json()
         assert entry["accessToken"] == "access" and entry["refreshToken"] == "refresh"
         assert calls[-1][0:2] == ("POST", f"{TRADE_API}/token/login")
         assert client.get("/setup/frequi/backtest").status_code == 200
+        assert client.get("/setup/frequi/backtest/session").status_code == 200
         assert calls[-1][0:2] == ("POST", f"{BACKTEST_API}/token/login")
         settings["fail"] = "login"
-        assert client.get("/setup/frequi").status_code == 503
+        assert client.get("/setup/frequi/session").status_code == 503
 
 
 def test_https_session_cannot_be_replayed_from_http(tmp_path):

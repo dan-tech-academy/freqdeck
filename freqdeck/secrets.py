@@ -18,6 +18,12 @@ MANAGER_KEYS = (*RUNTIME_KEYS, "DECK_SESSION_KEY", "BT_ENCRYPTION_KEY", "BT_API_
 FILENAME = "secrets.json"
 
 
+def mask_secret(value: str) -> str:
+    if len(value) <= 3:
+        return "*" * len(value)
+    return f"{value[:2]}{'*' * min(max(len(value) - 3, 4), 12)}{value[-1]}"
+
+
 def initialize_secrets(
     data_dir: Path, backtest_dir: Path, env: Mapping[str, str]
 ) -> dict[str, str]:

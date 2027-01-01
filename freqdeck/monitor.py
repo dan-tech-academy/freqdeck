@@ -50,7 +50,7 @@ async def check_bot(client, settings: Settings, base_url: str, api_password: str
                 client,
                 settings.telegram_token,
                 settings.telegram_chat_id,
-                f"FreqDeck {mode} · {yesterday} UTC: "
+                f"FreqDeck {mode} for {yesterday} UTC: "
                 f"{pnl['abs_profit']:+.4f} USDT realized across "
                 f"{pnl['trade_count']} closed trades.",
             )

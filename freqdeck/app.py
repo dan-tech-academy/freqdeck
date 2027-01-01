@@ -27,7 +27,7 @@ from .monitor import monitor
 from .performance import PerformanceAPI, format_number
 from .profiles import PROFILE_LIMIT, PROFILE_NAME_LIMIT, ProfileStore
 from .proxy import domain_name, load_proxy, restore_proxy
-from .secrets import initialize_secrets
+from .secrets import initialize_secrets, mask_secret
 from .settings import (
     EXCHANGES,
     PRO_STRATEGIES,
@@ -400,6 +400,10 @@ def create_app(  # noqa: C901
             values=values,
             exchanges=EXCHANGES,
             strategies=STRATEGIES,
+            secret_previews={
+                field: mask_secret(getattr(current, field))
+                for field in ("api_key", "api_secret", "passphrase")
+            },
             pro_strategies=PRO_STRATEGIES,
             pro=licenses.active() is not None,
             profile_id=profiles.load().active,
@@ -464,6 +468,7 @@ def create_app(  # noqa: C901
             configured=bool(current.revision),
             profile_id=profiles.load().active,
             enabled=bool(current.telegram_token),
+            token_preview=mask_secret(current.telegram_token),
             chat_id=current.telegram_chat_id,
             saved=request.query_params.get("saved") in {"1", "unverified"},
             pairs_unverified=request.query_params.get("saved") == "unverified",
@@ -507,6 +512,7 @@ def create_app(  # noqa: C901
                 configured=True,
                 profile_id=profile_id,
                 enabled=bool(current.telegram_token),
+                token_preview=mask_secret(current.telegram_token),
                 chat_id=chat_id,
                 error=str(exc) if isinstance(exc, TelegramError) else validation_error(exc),
             )
@@ -691,18 +697,23 @@ def create_app(  # noqa: C901
                     request, "frequi", 401, error="Sign in from the FreqDeck dashboard first."
                 )
             return redirect("login")
+        return render(request, "frequi", backtest=backtest)
+
+    @app.get("/setup/frequi/session")
+    @app.get("/setup/frequi/backtest/session")
+    async def frequi_session(request: Request):
+        if not signed_in(request):
+            raise HTTPException(401)
+        backtest = request.url.path.endswith("/backtest/session")
         try:
             tokens = await bot_api(request, BACKTEST_API if backtest else TRADE_API).frequi_tokens()
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
-            return render(
-                request, "frequi", 503, error="FreqUI is not ready. Try again in a moment."
-            )
-        entry = tokens | {
+            raise HTTPException(503, "FreqUI is not ready. Try again in a moment.")
+        return tokens | {
             "botName": "FreqDeck Backtest" if backtest else "FreqDeck",
             "username": "freqdeck",
             "autoRefresh": True,
         }
-        return render(request, "frequi", entry=entry)
 
     @app.get("/setup/performance")
     async def performance(

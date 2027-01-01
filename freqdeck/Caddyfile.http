@@ -15,7 +15,7 @@
 }
 
 :8082 {
-	@bridge path /setup/frequi/backtest /setup/static/*
+	@bridge path /setup/frequi/backtest /setup/frequi/backtest/session /setup/static/*
 	handle @bridge {
 		reverse_proxy manager:8000
 	}
