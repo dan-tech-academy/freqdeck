@@ -281,7 +281,9 @@ def test_domain_validation_persists_loads_clears_and_keeps_last_good(tmp_path, u
         method, url, headers, content = calls[-1]
         assert (method, url, headers["content-type"]) == ("POST", ADMIN_LOAD, "text/caddyfile")
         assert b"bot.example.org {" in content and b"bot.example.org:8443 {" in content
-        assert b":8080 {" in content and b"admin 0.0.0.0:2019" in content
+        assert b"admin 0.0.0.0:2019" in content
+        assert b":8080 {\n    redir https://bot.example.org{uri} 307\n}" in content
+        assert b":8082 {\n    redir https://bot.example.org:8443{uri} 307\n}" in content
 
         settings["fail"] = "proxy"
         assert (
@@ -300,7 +302,10 @@ def test_domain_validation_persists_loads_clears_and_keeps_last_good(tmp_path, u
         token = csrf(client.get("/setup/dashboard"))
         assert client.post("/setup/domain", data={"csrf": token, "domain": ""}).status_code == 303
         assert read_json(domain_path) == {"domain": ""}
-        assert b"bot.example.org" not in calls[-1][3]
+        content = calls[-1][3]
+        assert b"bot.example.org" not in content
+        assert b":8080 {\n    import trade\n}" in content
+        assert b":8082 {\n    import backtest\n}" in content
 
 
 def test_frequi_handoff_uses_native_api_tokens_after_sign_in(tmp_path, upstream):

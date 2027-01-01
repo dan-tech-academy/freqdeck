@@ -50,15 +50,15 @@ def caddyfile(domain: str) -> str:
     }
 }
 
-:8080 {
-    import trade
-}
-:8082 {
-    import backtest
-}
 """
     if domain:
         config += f"""
+:8080 {{
+    redir https://{domain}{{uri}} 307
+}}
+:8082 {{
+    redir https://{domain}:8443{{uri}} 307
+}}
 http://{domain} {{
     redir https://{domain}{{uri}} 308
 }}
@@ -68,6 +68,15 @@ http://{domain} {{
 {domain}:8443 {{
     import backtest
 }}
+"""
+    else:
+        config += """
+:8080 {
+    import trade
+}
+:8082 {
+    import backtest
+}
 """
     return config
 
