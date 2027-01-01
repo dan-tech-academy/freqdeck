@@ -107,7 +107,7 @@ def upstream(monkeypatch):
                 "status": polar["grant"],
                 "organization_id": polar["organization"],
                 **({"benefit_id": polar["benefit"]} if "benefit" in polar else {}),
-                "customer": {"email": EMAIL},
+                "customer": polar.get("customer", {"email": EMAIL}),
                 "created_at": "2026-04-05T01:02:03Z",
                 "expires_at": None,
             },
@@ -228,6 +228,26 @@ def test_polar_configured_benefit_must_match(tmp_path, signing_key, upstream):
             tmp_path / "license.json", signing_key[1], ORG, "other-benefit"
         )
         assert restricted.active() is None
+
+
+@pytest.mark.parametrize(
+    ("customer", "label"),
+    [
+        ({"name": "Example Trading Team"}, "Example Trading Team"),
+        ({"name": "Example Trading Team", "email": ""}, "Example Trading Team"),
+        ({"email": " ", "name": ""}, "Polar license"),
+        (None, "Polar license"),
+    ],
+)
+def test_polar_team_key_without_email(tmp_path, signing_key, upstream, customer, label):
+    _, polar = upstream
+    polar["customer"] = customer
+    client, _ = client_factory(tmp_path, signing_key, organization=ORG)
+    with client:
+        assert activate(client, login(client), "polar-demo").status_code == 303
+        page = client.get("/setup/license")
+        assert "Current plan: Pro" in page.text
+        assert f"<dd>{label}</dd>" in page.text
 
 
 @pytest.mark.parametrize("strategy", PRO_STRATEGIES)

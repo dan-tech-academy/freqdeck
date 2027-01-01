@@ -55,12 +55,13 @@ class License:
         return datetime.fromtimestamp(self.expires_at, UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
-def parse_license(payload: dict) -> License:
+def parse_license(payload: dict, *, require_email: bool = True) -> License:
     email, issued, expiry = payload["email"], payload["issued_at"], payload["expires_at"]
     if (
         payload["tier"] != "pro"
         or not isinstance(email, str)
-        or not re.fullmatch(r"[^\s@]+@[^\s@]+", email)
+        or not email.strip()
+        or (require_email and not re.fullmatch(r"[^\s@]+@[^\s@]+", email))
         or len(email) > 254
         or not valid_timestamp(issued)
         or (expiry is not None and (not valid_timestamp(expiry) or expiry <= issued))
@@ -118,7 +119,7 @@ class LicenseStore:
                 and saved.get("organization_id") == self.organization_id
                 and (not self.benefit_id or saved.get("benefit_id") == self.benefit_id)
             ):
-                return parse_license(saved["payload"])
+                return parse_license(saved["payload"], require_email=False)
         except (ValueError, KeyError, TypeError, AttributeError):
             return None
         return None
@@ -149,17 +150,23 @@ class LicenseStore:
             benefit_id = data.get("benefit_id")
             if self.benefit_id and benefit_id != self.benefit_id:
                 raise ValueError
-            holder = data.get("member") or data["customer"]
+            member = data.get("member") or {}
+            customer = data.get("customer") or {}
             expiry = data["expires_at"]
             payload = {
                 "tier": "pro",
-                "email": holder["email"],
+                "email": (
+                    (member.get("email") or "").strip()
+                    or (customer.get("email") or "").strip()
+                    or (customer.get("name") or "").strip()
+                    or "Polar license"
+                ),
                 "issued_at": polar_timestamp(data["created_at"]),
                 "expires_at": polar_timestamp(expiry) if expiry is not None else None,
             }
         except (ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError):
             raise ValueError("Polar did not return a valid license.")
-        parse_license(payload)
+        parse_license(payload, require_email=False)
         return {
             "source": "polar",
             "organization_id": self.organization_id,
