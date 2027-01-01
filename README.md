@@ -58,7 +58,7 @@ The drawdown setting uses Freqtrade's native **MaxDrawdown** equity protection. 
 
 Go to **License** and enter your Pro key to unlock MACD Trend, Bollinger Mean Reversion, ATR Breakout, and up to five saved bot profiles. Only the active profile runs. Switching to a configured profile applies its trading and Telegram settings and restarts the bot in the stopped state. A new profile starts empty and needs trading setup. Each additional profile has its own trade database. Switching profiles does not close positions. Use separate profiles for dry-run and live trading.
 
-To issue your own offline keys, keep the Ed25519 signing key off the server and set `DECK_LICENSE_PUBLIC_KEY` to the unpadded base64url encoding of its raw public key before starting Compose. For Polar-issued keys, set `POLAR_ORGANIZATION_ID` so the manager can validate them at activation.
+To issue your own offline keys, keep the Ed25519 signing key off the server and set `DECK_LICENSE_PUBLIC_KEY` to the unpadded base64url encoding of its raw public key before starting Compose. For Polar-issued keys, set `POLAR_ORGANIZATION_ID` so the manager can validate them at activation. Optionally set `POLAR_BENEFIT_ID` to accept only keys for that benefit. If you enable this restriction, previously activated Polar keys without matching benefit information must be reactivated.
 
 ## Performance and trade history
 

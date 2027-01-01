@@ -126,12 +126,15 @@ def create_app(  # noqa: C901
     backtest_port: int = 8082,
     license_public_key: str = DEFAULT_PUBLIC_KEY,
     polar_organization_id: str = "",
+    polar_benefit_id: str = "",
 ) -> FastAPI:
     config_file = data_dir / "settings.enc"
     admin = Admin(data_dir / "admin.json", admin_password)
     domain_file = data_dir / "domain.json"
     profiles = ProfileStore(data_dir / "profiles.enc", encryption_key)
-    licenses = LicenseStore(data_dir / "license.json", license_public_key, polar_organization_id)
+    licenses = LicenseStore(
+        data_dir / "license.json", license_public_key, polar_organization_id, polar_benefit_id
+    )
     login_failures: dict[str, tuple[int, float]] = {}
     settings_lock = asyncio.Lock()
     admin_lock = asyncio.Lock()
@@ -756,4 +759,5 @@ def build_app():
         backtest_port=int(os.getenv("BACKTEST_PORT") or "8082"),
         license_public_key=os.getenv("DECK_LICENSE_PUBLIC_KEY") or DEFAULT_PUBLIC_KEY,
         polar_organization_id=os.getenv("POLAR_ORGANIZATION_ID", ""),
+        polar_benefit_id=os.getenv("POLAR_BENEFIT_ID", ""),
     )

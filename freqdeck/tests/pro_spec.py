@@ -33,7 +33,7 @@ def payload(**overrides):
     return {"tier": "pro", "email": EMAIL, "issued_at": 1, "expires_at": None} | overrides
 
 
-def client_factory(tmp_path, signing_key, *, organization=""):
+def client_factory(tmp_path, signing_key, *, organization="", benefit=""):
     encryption_key = Fernet.generate_key().decode()
     backtest_dir = tmp_path / "backtest"
     backtest_dir.mkdir()
@@ -50,6 +50,7 @@ def client_factory(tmp_path, signing_key, *, organization=""):
         monitor_enabled=False,
         license_public_key=signing_key[1],
         polar_organization_id=organization,
+        polar_benefit_id=benefit,
     )
     return TestClient(app, follow_redirects=False), encryption_key
 
@@ -105,6 +106,7 @@ def upstream(monkeypatch):
             json={
                 "status": polar["grant"],
                 "organization_id": polar["organization"],
+                **({"benefit_id": polar["benefit"]} if "benefit" in polar else {}),
                 "customer": {"email": EMAIL},
                 "created_at": "2026-04-05T01:02:03Z",
                 "expires_at": None,
@@ -208,6 +210,24 @@ def test_polar_disabled_rejects_non_offline_key_without_network(tmp_path, signin
         assert response.status_code == 422
         assert "starting with FDPRO" in response.text
         assert not upstream[0]
+
+
+def test_polar_configured_benefit_must_match(tmp_path, signing_key, upstream):
+    _, polar = upstream
+    client, _ = client_factory(tmp_path, signing_key, organization=ORG, benefit="pro-benefit")
+    with client:
+        token = login(client)
+        assert activate(client, token, "polar-demo").status_code == 422
+        polar["benefit"] = "other-benefit"
+        assert activate(client, token, "polar-demo").status_code == 422
+        assert not (tmp_path / "license.json").exists()
+        polar["benefit"] = "pro-benefit"
+        assert activate(client, token, "polar-demo").status_code == 303
+        assert "Current plan: Pro" in client.get("/setup/license").text
+        restricted = deck_license.LicenseStore(
+            tmp_path / "license.json", signing_key[1], ORG, "other-benefit"
+        )
+        assert restricted.active() is None
 
 
 @pytest.mark.parametrize("strategy", PRO_STRATEGIES)

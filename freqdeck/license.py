@@ -101,10 +101,11 @@ def polar_timestamp(value: str) -> int:
 
 
 class LicenseStore:
-    def __init__(self, path: Path, public_key: str, organization_id: str):
+    def __init__(self, path: Path, public_key: str, organization_id: str, benefit_id: str = ""):
         self.path = path
         self.public_key = public_key
         self.organization_id = organization_id
+        self.benefit_id = benefit_id
 
     def active(self) -> License | None:
         try:
@@ -115,6 +116,7 @@ class LicenseStore:
                 self.organization_id
                 and saved.get("source") == "polar"
                 and saved.get("organization_id") == self.organization_id
+                and (not self.benefit_id or saved.get("benefit_id") == self.benefit_id)
             ):
                 return parse_license(saved["payload"])
         except (ValueError, KeyError, TypeError, AttributeError):
@@ -144,6 +146,9 @@ class LicenseStore:
             data = response.json()
             if data["status"] != "granted" or data["organization_id"] != self.organization_id:
                 raise ValueError
+            benefit_id = data.get("benefit_id")
+            if self.benefit_id and benefit_id != self.benefit_id:
+                raise ValueError
             holder = data.get("member") or data["customer"]
             expiry = data["expires_at"]
             payload = {
@@ -155,7 +160,12 @@ class LicenseStore:
         except (ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError):
             raise ValueError("Polar did not return a valid license.")
         parse_license(payload)
-        return {"source": "polar", "organization_id": self.organization_id, "payload": payload}
+        return {
+            "source": "polar",
+            "organization_id": self.organization_id,
+            "benefit_id": benefit_id,
+            "payload": payload,
+        }
 
     def save(self, record: dict) -> None:
         write_json(self.path, record)
