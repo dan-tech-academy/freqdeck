@@ -112,6 +112,8 @@ def create_app(  # noqa: C901
     monitor_enabled: bool = True,
     proxy_host: str | None = None,
     dynamic_proxy: bool = False,
+    deck_port: int = 8080,
+    backtest_port: int = 8082,
 ) -> FastAPI:
     config_file = data_dir / "settings.enc"
     admin = Admin(data_dir / "admin.json", admin_password)
@@ -220,7 +222,7 @@ def create_app(  # noqa: C901
         return urlunsplit(
             (
                 "https" if secure else "http",
-                f"{host}:{8443 if secure else 8082}",
+                f"{host}:{8443 if secure else backtest_port}",
                 "/setup/frequi/backtest",
                 "",
                 "",
@@ -416,7 +418,7 @@ def create_app(  # noqa: C901
                 chat_id=chat_id,
                 error=str(exc) if isinstance(exc, TelegramError) else validation_error(exc),
             )
-        return redirect("ready")
+        return redirect("dashboard")
 
     @app.post("/setup/telegram/{action}")
     async def telegram_action(request: Request, action: str):
@@ -533,7 +535,9 @@ def create_app(  # noqa: C901
                 )
             write_json(domain_file, {"domain": domain})
         if previous and previous != domain and request.scope["freqdeck.tls"]:
-            return RedirectResponse(f"http://{domain_name(previous)}:8080/setup/dashboard", 303)
+            return RedirectResponse(
+                f"http://{domain_name(previous)}:{deck_port}/setup/dashboard", 303
+            )
         return redirect("dashboard")
 
     @app.get("/setup/frequi")
@@ -610,4 +614,6 @@ def build_app():
         tls=os.getenv("DECK_TLS") == "true",
         proxy_host="proxy",
         dynamic_proxy=os.getenv("DECK_DYNAMIC_PROXY", "true") == "true",
+        deck_port=int(os.getenv("DECK_PORT") or "8080"),
+        backtest_port=int(os.getenv("BACKTEST_PORT") or "8082"),
     )

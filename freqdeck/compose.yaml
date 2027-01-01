@@ -33,6 +33,8 @@ services:
       BT_API_JWT: ${BT_API_JWT:-}
       BT_WS_TOKEN: ${BT_WS_TOKEN:-}
       BACKTEST_URL: ${BACKTEST_URL:-}
+      DECK_PORT: ${DECK_PORT:-8080}
+      BACKTEST_PORT: ${BACKTEST_PORT:-8082}
       DECK_TLS: ${DECK_TLS:-false}
     volumes:
       - state:/var/lib/freqdeck

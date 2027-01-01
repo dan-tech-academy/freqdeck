@@ -28,7 +28,7 @@ def csrf(response):
     return re.search(r'name="csrf" value="([^"]+)"', response.text)[1]
 
 
-def make_app(tmp_path, *, password=ADMIN_PASSWORD, dynamic=False, configured=False):
+def make_app(tmp_path, *, password=ADMIN_PASSWORD, dynamic=False, configured=False, **ports):
     key = Fernet.generate_key().decode()
     backtest = tmp_path / "backtest"
     backtest.mkdir(exist_ok=True)
@@ -48,6 +48,7 @@ def make_app(tmp_path, *, password=ADMIN_PASSWORD, dynamic=False, configured=Fal
         tls=False,
         monitor_enabled=False,
         dynamic_proxy=dynamic,
+        **ports,
     )
 
 
@@ -251,6 +252,31 @@ def test_dashboard_without_configuration_does_not_call_bot(tmp_path, upstream):
         assert "Start bot" not in page.text
         assert client.post("/setup/bot/start", data={"csrf": csrf(page)}).status_code == 503
         assert upstream[0] == []
+
+
+def test_dashboard_backtest_link_uses_published_http_port(tmp_path):
+    app = make_app(tmp_path, backtest_port=9082)
+    for origin, expected in (
+        ("http://testserver:9080", "http://testserver:9082"),
+        ("https://testserver", "https://testserver:8443"),
+    ):
+        with TestClient(app, base_url=origin, follow_redirects=False) as client:
+            login(client)
+            page = client.get("/setup/dashboard")
+            assert f'href="{expected}/setup/frequi/backtest"' in page.text
+
+
+def test_clearing_domain_from_https_redirects_to_published_http_port(tmp_path, upstream):
+    app = make_app(tmp_path, dynamic=True, deck_port=9080)
+    _, settings = upstream
+    with TestClient(app, base_url="https://bot.example.org", follow_redirects=False) as client:
+        assert settings["loads"].wait(1)
+        login(client)
+        token = csrf(client.get("/setup/dashboard"))
+        client.post("/setup/domain", data={"csrf": token, "domain": "bot.example.org"})
+        response = client.post("/setup/domain", data={"csrf": token, "domain": ""})
+        assert response.status_code == 303
+        assert response.headers["location"] == "http://bot.example.org:9080/setup/dashboard"
 
 
 def test_domain_validation_persists_loads_clears_and_keeps_last_good(tmp_path, upstream):
