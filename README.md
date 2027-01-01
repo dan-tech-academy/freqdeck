@@ -7,6 +7,8 @@
 
 FreqDeck is a fork of [Freqtrade](https://github.com/freqtrade/freqtrade) for running a trading bot on your own server. It adds a lightweight setup wizard and dashboard. Freqtrade still executes every order, manages Telegram trade notifications, and provides the official FreqUI dashboard and backtester.
 
+The [English landing page](site/) is self-contained. Publish the contents of `site/` as the document root on GitHub Pages, Cloudflare Pages, or any static host. No build step is needed.
+
 [Install](#install) · [Set up the bot](#set-up-the-bot) · [Performance and trade history](#performance-and-trade-history) · [Backtest](#backtest) · [Screenshots](#screenshots) · [Operate and troubleshoot](#operate-and-troubleshoot) · [Upstream Freqtrade](#upstream-freqtrade)
 
 ## Install

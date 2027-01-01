@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Deploy your own Freqtrade crypto trading bot with Docker Compose. Start in dry-run and manage trading, performance, and alerts from FreqDeck.">
+  <title>FreqDeck | Self-hosted crypto trading</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="copy.js"></script>
+</head>
+<body>
+  <header class="site-header shell">
+    <a class="brand" href="./"><img src="assets/mark.svg" alt="" width="36" height="36"> FreqDeck</a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="https://github.com/dan-tech-academy/freqdeck">GitHub</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero shell" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">Your trading bot. <span>Your server.</span></h1>
+        <p>Run an open-source crypto trading bot with one Docker Compose command. Start with simulated trades and manage it all from your browser.</p>
+        <div class="actions">
+          <a class="button primary" href="#quickstart">Deploy Free</a>
+          <a class="button secondary" href="#pricing">Get Pro</a>
+        </div>
+        <div class="command">
+          <code id="deploy-command">docker compose up -d</code>
+          <button type="button" data-copy hidden>Copy</button>
+        </div>
+        <p class="copy-status" role="status"></p>
+      </div>
+      <figure class="hero-shot">
+        <a href="assets/report-light-desktop.png" aria-label="View the full FreqDeck performance screenshot">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="assets/report-dark-desktop.png">
+            <img src="assets/report-light-desktop.png" alt="FreqDeck performance report with realized PnL, trade statistics, and charts" width="1440" height="2023" fetchpriority="high">
+          </picture>
+        </a>
+        <figcaption>FreqDeck Performance with simulated trading data</figcaption>
+      </figure>
+    </section>
+
+    <section class="section shell" id="features" aria-labelledby="features-title">
+      <h2 id="features-title">Everything you need to run your bot</h2>
+      <div class="features">
+        <article><h3>Setup without scripts</h3><p>Deploy with Docker Compose. No installer or environment file required.</p></article>
+        <article><h3>Dry-run by default</h3><p>Simulate orders against real market data. Live mode requires exchange keys and typing <code>LIVE</code>.</p></article>
+        <article><h3>Performance at a glance</h3><p>Track realized PnL, drawdown, and per-pair results with daily and cumulative charts.</p></article>
+        <article><h3>Telegram trade alerts</h3><p>Get trade notifications where you already check your messages.</p></article>
+        <article><h3>Built on Freqtrade</h3><p>The open-source Freqtrade engine executes every order. Use native FreqUI for trading and backtesting.</p></article>
+      </div>
+    </section>
+
+    <section class="section shell quickstart" id="quickstart" aria-labelledby="quickstart-title">
+      <div>
+        <h2 id="quickstart-title">Get running in three steps</h2>
+        <ol class="steps">
+          <li><h3>Start the containers</h3><p>Save <a href="https://raw.githubusercontent.com/dan-tech-academy/freqdeck/main/docker-compose.yml">docker-compose.yml</a> on your Linux host and run <code>docker compose up -d</code> in that directory.</p></li>
+          <li><h3>Set up in your browser</h3><p>Open <code>http://SERVER_IP:8080/</code> from a trusted network. Create your admin password within 15 minutes, then choose an exchange and strategy.</p></li>
+          <li><h3>Start and monitor your bot</h3><p>Use Dashboard to start or stop the bot and check its status. Try dry-run first, and configure HTTPS before sending live credentials.</p></li>
+        </ol>
+        <a href="https://github.com/dan-tech-academy/freqdeck#install">Read the install guide</a>
+      </div>
+      <figure class="setup-shot">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/trading-dark-desktop.png">
+          <img src="assets/trading-light-desktop.png" alt="FreqDeck trading setup showing exchange, trading mode, and strategy options" width="1440" height="1190" loading="lazy">
+        </picture>
+      </figure>
+    </section>
+
+    <section class="section shell" id="pricing" aria-labelledby="pricing-title">
+      <h2 id="pricing-title">Start free. Upgrade for more control.</h2>
+      <p class="section-intro">Free includes everything you need to run one bot. Pro adds separate profiles and more strategies.</p>
+      <table>
+        <caption class="visually-hidden">Compare FreqDeck Free and Pro</caption>
+        <thead><tr><th scope="col">Feature</th><th scope="col">Free <span>$0 forever</span></th><th scope="col">Pro <span>License key</span></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Bot profiles</th><td>1 default profile</td><td>Up to 5 with isolated trade databases</td></tr>
+          <tr><th scope="row">Bundled strategies</th><td>3: Freqtrade Sample, EMA Cross, RSI Recovery</td><td>All Free strategies, plus MACD Trend, Bollinger Mean Reversion, and ATR Breakout</td></tr>
+          <tr><th scope="row">Dry-run and live trading</th><td>Included</td><td>Included</td></tr>
+          <tr><th scope="row">Telegram alerts</th><td>Included</td><td>Included</td></tr>
+          <tr><th scope="row">Performance and FreqUI</th><td>Included</td><td>Included</td></tr>
+          <tr><th scope="row">Dashboard HTTPS</th><td>Included</td><td>Included</td></tr>
+          <tr><th scope="row">Activation</th><td>No key required</td><td>Offline Ed25519 or Polar license key</td></tr>
+        </tbody>
+      </table>
+      <div class="actions pricing-actions">
+        <a class="button primary" href="#quickstart">Deploy Free</a>
+        <a class="button secondary" href="https://github.com/dan-tech-academy/freqdeck#freqdeck-pro">Read the Pro activation guide</a>
+      </div>
+      <p class="note">Only the active profile runs. Switching profiles does not close open positions.</p>
+    </section>
+
+    <section class="section shell faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Frequently asked questions</h2>
+      <details><summary>Does FreqDeck hold my exchange keys?</summary><p>Live trading credentials are stored encrypted on your own server, not sent to a FreqDeck cloud service. Use an exchange API key with withdrawals disabled.</p></details>
+      <details><summary>Which exchanges can I use?</summary><p>FreqDeck supports spot trading on Binance, OKX, and Bybit. Availability depends on your region and the exchange’s terms.</p></details>
+      <details><summary>How does Pro licensing work?</summary><p>Enter your key on the License page. Signed Ed25519 keys are verified offline. Polar keys are validated online when Polar is configured.</p></details>
+      <details><summary>Can I test without real money?</summary><p>Yes. Dry-run simulates orders against live market data without private exchange keys. You can also backtest against historical data in FreqUI.</p></details>
+      <details><summary>What do I need to host it?</summary><p>A Linux x86-64 host with Docker and Docker Compose v2.24.4 or newer. For public HTTPS access, point a domain at your host and configure it in Dashboard.</p></details>
+    </section>
+  </main>
+  <footer class="site-footer shell">
+    <p><a href="https://github.com/dan-tech-academy/freqdeck">FreqDeck on GitHub</a></p>
+    <p>FreqDeck and Freqtrade are licensed under <a href="https://github.com/dan-tech-academy/freqdeck/blob/main/LICENSE">GPL-3.0</a>. Trading involves risk. This is not investment advice.</p>
+  </footer>
+</body>
+</html>

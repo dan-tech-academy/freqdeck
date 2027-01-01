@@ -87,8 +87,8 @@ memray-*
 
 # Sphinx documentation
 docs/_build/
-# Mkdocs documentation
-site/
+# MkDocs documentation
+/.mkdocs-build/
 
 # PyBuilder
 target/
