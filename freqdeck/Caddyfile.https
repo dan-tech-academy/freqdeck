@@ -13,10 +13,17 @@ http://{$DECK_DOMAIN} {
 		reverse_proxy trade:8080
 	}
 	handle_errors 502 {
-		respond "Freqtrade is starting or not configured yet. Open /setup/ and apply your settings." 502
+		redir / /setup/ 302
+		respond "Trading service is unavailable." 502
 	}
 }
 
 {$DECK_DOMAIN}:8443 {
-	reverse_proxy backtest:8080
+	@bridge path /setup/frequi/backtest /setup/static/*
+	handle @bridge {
+		reverse_proxy manager:8000
+	}
+	handle {
+		reverse_proxy backtest:8080
+	}
 }

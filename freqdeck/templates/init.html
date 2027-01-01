@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Create admin password{% endblock %}
+{% block layout %}compact{% endblock %}
+{% block body %}
+<section class="intro"><h1>Create your admin password.</h1></section>
+{% if expired %}
+<p class="notice error" role="alert">The 15-minute setup window has expired. Restart the manager container to reopen setup.</p>
+{% else %}
+<form method="post" class="panel stack">
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Admin password <input type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+  <label>Confirm admin password <input type="password" name="confirmation" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+  <button class="primary" type="submit">Create password</button>
+  {% if not tls %}<p class="notice">HTTP connection. Use HTTPS or an SSH tunnel.</p>{% endif %}
+</form>
+{% endif %}
+{% endblock %}

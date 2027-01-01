@@ -1,0 +1,36 @@
+name: FreqDeck images
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: freqdeck-images
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.repository == 'dan-tech-academy/freqdeck' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build images
+        run: |
+          docker build --pull --label org.opencontainers.image.source=https://github.com/dan-tech-academy/freqdeck -f freqdeck/Dockerfile.manager -t ghcr.io/dan-tech-academy/freqdeck-manager:latest freqdeck
+          docker build --pull --label org.opencontainers.image.source=https://github.com/dan-tech-academy/freqdeck -f freqdeck/Dockerfile.bot -t ghcr.io/dan-tech-academy/freqdeck-runtime:latest freqdeck
+      - name: Publish images
+        run: |
+          docker push ghcr.io/dan-tech-academy/freqdeck-manager:latest
+          docker push ghcr.io/dan-tech-academy/freqdeck-runtime:latest

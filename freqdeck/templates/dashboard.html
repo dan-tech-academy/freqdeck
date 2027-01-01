@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block layout %}compact{% endblock %}
+{% block body %}
+<section class="intro"><h1>Dashboard</h1></section>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% include "bot_controls.html" %}
+<section class="panel stack">
+  <h2>Configuration summary</h2>
+  {% if configured %}
+  <dl>
+    <div><dt>Mode</dt><dd><span class="badge {% if not current.dry_run %}live{% endif %}">{{ "Dry-run" if current.dry_run else "Live (real money)" }}</span></dd></div>
+    <div><dt>Exchange</dt><dd>{{ exchange }}</dd></div>
+    <div><dt>Strategy</dt><dd>{{ strategy }}</dd></div>
+    <div><dt>Pairs</dt><dd>{{ current.pairs }}</dd></div>
+  </dl>
+  {% else %}
+  <p>Save your trading settings to configure the bot.</p>
+  {% endif %}
+  <div class="actions">
+    <a class="button" href="/setup/trading">Trading setup</a>
+    <a class="button" href="/setup/telegram">Telegram</a>
+    <a class="button" href="/setup/performance">Performance</a>
+    <a class="button" href="{{ backtest_url }}">Backtest</a>
+    <a class="button" href="/setup/frequi">Trade dashboard</a>
+  </div>
+</section>
+{% if dynamic_proxy %}
+<form class="panel stack" method="post" action="/setup/domain">
+  <h2>Domain and HTTPS</h2>
+  <p>Point your domain at this server and open ports 80 and 443. Leave the field blank to turn off HTTPS.</p>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Domain <input type="text" name="domain" placeholder="bot.example.com" value="{{ domain }}" maxlength="253" autocapitalize="none" spellcheck="false"></label>
+  <div class="actions">
+    <button class="primary" type="submit">Save domain</button>
+    {% if domain %}<a class="button" href="https://{{ domain }}/setup/dashboard">Open HTTPS dashboard</a>{% endif %}
+  </div>
+</form>
+{% endif %}
+{% endblock %}

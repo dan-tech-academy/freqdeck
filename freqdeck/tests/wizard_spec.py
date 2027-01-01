@@ -424,7 +424,7 @@ def test_telegram_detect_test_save_and_disable(browser):
         assert calls == ["getUpdates", "sendMessage"]
 
         revision = read_config(file, key)["revision"]
-        assert client.post("/setup/telegram", data=data).headers["location"] == "/setup/ready"
+        assert client.post("/setup/telegram", data=data).headers["location"] == "/setup/dashboard"
         assert calls[-2:] == ["getMe", "sendMessage"]
     settings = Settings.model_validate(read_config(file, key))
     assert settings.revision != revision
