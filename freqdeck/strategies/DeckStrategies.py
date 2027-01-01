@@ -84,3 +84,115 @@ class RsiRecovery(DeckProtection, IStrategy):  # type: ignore[override]
         """Exit when the RSI rises above 65 on positive volume."""
         dataframe.loc[(dataframe["rsi"] > 65) & (dataframe["volume"] > 0), "exit_long"] = 1
         return dataframe
+
+
+class MacdTrend(DeckProtection, IStrategy):  # type: ignore[override]
+    """Follow MACD crossovers in the direction of the long-term trend."""
+
+    INTERFACE_VERSION = 3
+    timeframe = "15m"
+    startup_candle_count = 400
+    stoploss = -0.06
+    minimal_roi = {"0": 0.06, "180": 0.025}
+    trailing_stop = True
+    trailing_stop_positive = 0.02
+    trailing_stop_positive_offset = 0.035
+    trailing_only_offset_is_reached = True
+
+    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        macd = ta.MACD(dataframe)
+        dataframe["macd"] = macd["macd"]
+        dataframe["macdsignal"] = macd["macdsignal"]
+        dataframe["ema200"] = ta.EMA(dataframe, timeperiod=200)
+        return dataframe
+
+    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        macd, signal = dataframe["macd"], dataframe["macdsignal"]
+        dataframe["enter_long"] = (
+            (macd > signal)
+            & (macd.shift() <= signal.shift())
+            & (dataframe["close"] > dataframe["ema200"])
+            & (dataframe["volume"] > 0)
+        ).astype("int8")
+        return dataframe
+
+    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        dataframe["exit_long"] = (
+            (
+                (dataframe["macd"] < dataframe["macdsignal"])
+                | (dataframe["close"] < dataframe["ema200"])
+            )
+            & (dataframe["volume"] > 0)
+        ).astype("int8")
+        return dataframe
+
+
+class BollingerMeanReversion(DeckProtection, IStrategy):  # type: ignore[override]
+    """Look for oversold prices to revert toward the middle Bollinger Band."""
+
+    INTERFACE_VERSION = 3
+    timeframe = "15m"
+    startup_candle_count = 60
+    stoploss = -0.05
+    minimal_roi = {"0": 0.04, "120": 0.015}
+
+    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        bands = ta.BBANDS(dataframe, timeperiod=20)
+        dataframe["bb_lower"] = bands["lowerband"]
+        dataframe["bb_middle"] = bands["middleband"]
+        dataframe["rsi"] = ta.RSI(dataframe, timeperiod=14)
+        return dataframe
+
+    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        close, lower = dataframe["close"], dataframe["bb_lower"]
+        dataframe["enter_long"] = (
+            (close > lower)
+            & (close.shift() <= lower.shift())
+            & (dataframe["rsi"].shift() < 30)
+            & (dataframe["volume"] > 0)
+        ).astype("int8")
+        return dataframe
+
+    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        dataframe["exit_long"] = (
+            (dataframe["close"] >= dataframe["bb_middle"]) & (dataframe["volume"] > 0)
+        ).astype("int8")
+        return dataframe
+
+
+class AtrBreakout(DeckProtection, IStrategy):  # type: ignore[override]
+    """Trade breaks above the previous Donchian channel during volatile uptrends."""
+
+    INTERFACE_VERSION = 3
+    timeframe = "15m"
+    startup_candle_count = 150
+    stoploss = -0.06
+    minimal_roi = {"0": 0.06, "180": 0.025}
+
+    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        dataframe["donchian_high"] = dataframe["high"].shift().rolling(20).max()
+        dataframe["donchian_low"] = dataframe["low"].shift().rolling(10).min()
+        dataframe["ema50"] = ta.EMA(dataframe, timeperiod=50)
+        dataframe["atr"] = ta.ATR(dataframe, timeperiod=14)
+        return dataframe
+
+    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        close, high = dataframe["close"], dataframe["donchian_high"]
+        dataframe["enter_long"] = (
+            (close > high)
+            & (close.shift() <= high.shift())
+            & (close > dataframe["ema50"])
+            & (dataframe["atr"] > close * 0.005)
+            & (dataframe["volume"] > 0)
+        ).astype("int8")
+        return dataframe
+
+    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        dataframe["exit_long"] = (
+            (
+                (dataframe["close"] < dataframe["donchian_low"])
+                | (dataframe["close"] < dataframe["ema50"])
+            )
+            & (dataframe["volume"] > 0)
+        ).astype("int8")
+        return dataframe

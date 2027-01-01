@@ -9,6 +9,17 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 EXCHANGES = {"binance": "Binance", "okx": "OKX", "bybit": "Bybit"}
+PRO_STRATEGIES = {
+    "MacdTrend": ("MACD Trend", "Follows a MACD crossover above the 200-period EMA."),
+    "BollingerMeanReversion": (
+        "Bollinger Mean Reversion",
+        "Looks for a rebound after an oversold close below the lower Bollinger Band.",
+    ),
+    "AtrBreakout": (
+        "ATR Breakout",
+        "Trades a Donchian channel breakout when ATR confirms enough volatility.",
+    ),
+}
 STRATEGIES = {
     "SampleStrategy": ("Freqtrade sample", "The example strategy shipped by upstream Freqtrade."),
     "EmaCross": (
@@ -19,8 +30,12 @@ STRATEGIES = {
         "RSI recovery",
         "Looks for a rebound after the 14-period RSI leaves oversold territory.",
     ),
-}
+} | PRO_STRATEGIES
 TIMEFRAME = "15m"
+
+
+class ProStrategyRequired(ValueError):
+    pass
 
 
 class Settings(BaseModel):
@@ -39,6 +54,7 @@ class Settings(BaseModel):
     telegram_token: str = Field(default="", max_length=128)
     telegram_chat_id: str = Field(default="", max_length=20)
     revision: str = ""
+    profile_id: str = Field(default="default", pattern=r"^(default|[0-9a-f]{32})$")
 
     @field_validator("pairs")
     @classmethod
@@ -78,7 +94,7 @@ class Settings(BaseModel):
 
     def backtest_settings(self) -> dict:
         """Return sanitized settings with a revision derived from the backtest config."""
-        data = self.model_dump(mode="json", exclude={"revision"}) | {
+        data = self.model_dump(mode="json", exclude={"profile_id", "revision"}) | {
             "dry_run": True,
             "api_key": "",
             "api_secret": "",
@@ -133,6 +149,8 @@ class Settings(BaseModel):
         }
         if not backtest:
             db_name = f"{self.exchange}.{'dryrun' if dry_run else 'live'}.sqlite"
+            if self.profile_id != "default":
+                db_name = f"tradesv3-{self.profile_id}.sqlite"
             config.update(
                 initial_state="stopped",
                 db_url=f"sqlite:////freqtrade/user_data/{db_name}",
@@ -146,9 +164,11 @@ class Settings(BaseModel):
         return config
 
 
-def update_trading(current: Settings, values: dict) -> Settings:
+def update_trading(current: Settings, values: dict, *, pro: bool = False) -> Settings:
     """Validate submitted trading options while preserving applicable saved credentials."""
     exchange = values.get("exchange", "")
+    if values.get("strategy") in PRO_STRATEGIES and not pro:
+        raise ProStrategyRequired("This strategy requires FreqDeck Pro.")
     if values.get("mode") not in ("dry", "live"):
         raise ValueError("Select dry-run or live mode.")
     dry_run = values.get("mode") != "live"

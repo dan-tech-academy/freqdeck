@@ -25,6 +25,40 @@
     <a class="button" href="/setup/frequi">Trade dashboard</a>
   </div>
 </section>
+<section class="panel stack">
+  <h2>Bot profiles</h2>
+  {% for profile_id, name in profile_names.items() %}
+  <div class="actions">
+    <strong>{{ name }}</strong>
+    {% if profile_id == active_profile %}
+    <span class="badge">Active</span>
+    {% else %}
+    <form method="post" action="/setup/profiles/switch">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" name="profile_id" value="{{ profile_id }}" aria-label="Switch to {{ name }}">Switch</button>
+    </form>
+    <form method="post" action="/setup/profiles/delete">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" name="profile_id" value="{{ profile_id }}" aria-label="Delete {{ name }}">Delete</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if pro %}
+  <p>Switching applies the selected profile to the bot, which starts stopped. It does not close positions.</p>
+  {% if profile_names | length < profile_limit %}
+  <form method="post" action="/setup/profiles/create" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Profile name <input name="name" maxlength="{{ profile_name_limit }}" required></label>
+    <div class="actions"><button class="primary" type="submit">Create profile</button></div>
+  </form>
+  {% else %}
+  <p>All five profile slots are in use.</p>
+  {% endif %}
+  {% else %}
+  <p>Free includes one bot profile. <a href="/setup/license">Manage license</a> to unlock up to five.</p>
+  {% endif %}
+</section>
 {% if dynamic_proxy %}
 <form class="panel stack" method="post" action="/setup/domain">
   <h2>Domain and HTTPS</h2>

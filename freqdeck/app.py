@@ -22,11 +22,21 @@ from starlette.requests import HTTPConnection
 
 from .admin import Admin, password_record
 from .bot import BACKTEST_API, TRADE_API, BotAPI
+from .license import DEFAULT_PUBLIC_KEY, MAX_KEY_LENGTH, LicenseStore, LicenseUnavailable
 from .monitor import monitor
 from .performance import PerformanceAPI, format_number
+from .profiles import PROFILE_LIMIT, PROFILE_NAME_LIMIT, ProfileStore
 from .proxy import domain_name, load_proxy, restore_proxy
 from .secrets import initialize_secrets
-from .settings import EXCHANGES, STRATEGIES, Settings, check_exchange_pairs, update_trading
+from .settings import (
+    EXCHANGES,
+    PRO_STRATEGIES,
+    STRATEGIES,
+    ProStrategyRequired,
+    Settings,
+    check_exchange_pairs,
+    update_trading,
+)
 from .storage import read_config, read_json, write_config, write_json
 from .telegram import TelegramError, detect_chats, send_message, telegram_call
 
@@ -114,10 +124,17 @@ def create_app(  # noqa: C901
     dynamic_proxy: bool = False,
     deck_port: int = 8080,
     backtest_port: int = 8082,
+    license_public_key: str = DEFAULT_PUBLIC_KEY,
+    polar_organization_id: str = "",
+    polar_benefit_id: str = "",
 ) -> FastAPI:
     config_file = data_dir / "settings.enc"
     admin = Admin(data_dir / "admin.json", admin_password)
     domain_file = data_dir / "domain.json"
+    profiles = ProfileStore(data_dir / "profiles.enc", encryption_key)
+    licenses = LicenseStore(
+        data_dir / "license.json", license_public_key, polar_organization_id, polar_benefit_id
+    )
     login_failures: dict[str, tuple[int, float]] = {}
     settings_lock = asyncio.Lock()
     admin_lock = asyncio.Lock()
@@ -131,11 +148,26 @@ def create_app(  # noqa: C901
 
     def save_settings(settings: Settings):
         backtest_file = backtest_dir / "settings.enc"
+        if not settings.revision:
+            config_file.unlink(missing_ok=True)
+            backtest_file.unlink(missing_ok=True)
+            return
         backtest = settings.backtest_settings()
         previous = read_config(backtest_file, backtest_key)
         if previous is None or previous.get("revision") != backtest["revision"]:
             write_config(backtest_file, backtest_key, backtest)
         write_config(config_file, encryption_key, settings.model_dump(mode="json"))
+
+    def save_active_settings(settings: Settings) -> None:
+        book = profiles.load()
+        settings = settings.model_copy(update={"profile_id": book.active})
+        save_settings(settings)
+        book.entries[book.active].settings = settings
+        profiles.save(book)
+
+    def check_profile(profile_id: str) -> None:
+        if profile_id != profiles.load().active:
+            raise HTTPException(409, "The active profile changed. Reload and try again.")
 
     @asynccontextmanager
     async def lifespan(app):
@@ -315,6 +347,46 @@ def create_app(  # noqa: C901
         request.session.clear()
         return redirect("login")
 
+    def license_page(request, status=200, error=""):
+        return render(
+            request,
+            "license",
+            status,
+            license=licenses.active(),
+            error=error,
+            max_key_length=MAX_KEY_LENGTH,
+        )
+
+    @app.get("/setup/license")
+    async def license_settings(request: Request):
+        if not signed_in(request):
+            return redirect("login")
+        return license_page(request)
+
+    @app.post("/setup/license")
+    async def update_license(request: Request):
+        if not signed_in(request):
+            return redirect("login")
+        values = await form(request)
+        action = values.get("action")
+        if action == "deactivate":
+            async with settings_lock:
+                licenses.deactivate()
+        elif action == "activate":
+            try:
+                record = await licenses.validate(
+                    values.get("key", "").strip(), request.app.state.http
+                )
+            except ValueError as exc:
+                return license_page(request, 422, str(exc))
+            except LicenseUnavailable as exc:
+                return license_page(request, 503, str(exc))
+            async with settings_lock:
+                licenses.save(record)
+        else:
+            return license_page(request, 422, "Choose a license action.")
+        return redirect("license")
+
     def trading_page(request, current, status=200, **context):
         values = current.model_dump(
             exclude={"api_key", "api_secret", "passphrase", "telegram_token"}
@@ -328,6 +400,9 @@ def create_app(  # noqa: C901
             values=values,
             exchanges=EXCHANGES,
             strategies=STRATEGIES,
+            pro_strategies=PRO_STRATEGIES,
+            pro=licenses.active() is not None,
+            profile_id=profiles.load().active,
             **context,
         )
 
@@ -342,13 +417,18 @@ def create_app(  # noqa: C901
         if not signed_in(request):
             return redirect("login")
         values = await form(request)
+        profile_id = values.get("profile_id", profiles.load().active)
+        check_profile(profile_id)
         current = get_settings()
         try:
-            updated = update_trading(current, values)
+            updated = update_trading(current, values, pro=licenses.active() is not None)
             markets_checked = await asyncio.to_thread(check_exchange_pairs, updated)
             async with settings_lock:
+                check_profile(profile_id)
                 current = get_settings()
-                save_settings(update_trading(current, values))
+                save_active_settings(
+                    update_trading(current, values, pro=licenses.active() is not None)
+                )
         except ValueError as exc:
             safe = {
                 key: values[key]
@@ -363,7 +443,14 @@ def create_app(  # noqa: C901
                 )
                 if key in values
             }
-            return trading_page(request, current, 422, error=validation_error(exc), values=safe)
+            return trading_page(
+                request,
+                current,
+                422,
+                error=validation_error(exc),
+                values=safe,
+                pro_required=isinstance(exc, ProStrategyRequired),
+            )
         return redirect("telegram?saved=1" if markets_checked else "telegram?saved=unverified")
 
     @app.get("/setup/telegram")
@@ -375,6 +462,7 @@ def create_app(  # noqa: C901
             request,
             "telegram",
             configured=bool(current.revision),
+            profile_id=profiles.load().active,
             enabled=bool(current.telegram_token),
             chat_id=current.telegram_chat_id,
             saved=request.query_params.get("saved") in {"1", "unverified"},
@@ -386,6 +474,8 @@ def create_app(  # noqa: C901
         if not signed_in(request):
             return redirect("login")
         values = await form(request)
+        profile_id = values.get("profile_id", profiles.load().active)
+        check_profile(profile_id)
         current = get_settings()
         if not current.revision:
             return redirect("trading")
@@ -406,14 +496,16 @@ def create_app(  # noqa: C901
                 await telegram_call(client, token, "getMe", {})
                 await send_message(client, token, chat_id, TELEGRAM_TEST)
             async with settings_lock:
+                check_profile(profile_id)
                 current = get_settings()
-                save_settings(Settings.model_validate(current.model_dump() | changes))
+                save_active_settings(Settings.model_validate(current.model_dump() | changes))
         except (ValueError, TelegramError) as exc:
             return render(
                 request,
                 "telegram",
                 422,
                 configured=True,
+                profile_id=profile_id,
                 enabled=bool(current.telegram_token),
                 chat_id=chat_id,
                 error=str(exc) if isinstance(exc, TelegramError) else validation_error(exc),
@@ -427,6 +519,7 @@ def create_app(  # noqa: C901
         if action not in {"detect", "test"}:
             raise HTTPException(404)
         values = await form(request)
+        check_profile(values.get("profile_id", profiles.load().active))
         token = values.get("telegram_token", "").strip() or get_settings().telegram_token
         try:
             if action == "detect":
@@ -451,6 +544,8 @@ def create_app(  # noqa: C901
     async def dashboard_page(request, *, error="", status=200):
         current = get_settings()
         configured = bool(current.revision)
+        book = profiles.load()
+        pro = licenses.active() is not None
         return render(
             request,
             "dashboard",
@@ -463,6 +558,15 @@ def create_app(  # noqa: C901
             bot_status=await bot_api(request).status() if configured else "Not configured",
             domain=get_domain(),
             dynamic_proxy=dynamic_proxy,
+            profile_names={
+                profile_id: profile.name
+                for profile_id, profile in book.entries.items()
+                if pro or profile_id == book.active
+            },
+            active_profile=book.active,
+            profile_limit=PROFILE_LIMIT,
+            profile_name_limit=PROFILE_NAME_LIMIT,
+            pro=pro,
         )
 
     @app.get("/setup/ready", include_in_schema=False)
@@ -473,6 +577,43 @@ def create_app(  # noqa: C901
         if request.url.path == "/setup/ready" and not get_settings().revision:
             return redirect("trading")
         return await dashboard_page(request)
+
+    @app.post("/setup/profiles/{action}")
+    async def manage_profile(request: Request, action: Literal["create", "switch", "delete"]):
+        if not signed_in(request):
+            return redirect("login")
+        values = await form(request)
+        try:
+            async with settings_lock:
+                if licenses.active() is None:
+                    raise ValueError("Additional bot profiles require FreqDeck Pro.")
+                book = profiles.load()
+                active = book.entries[book.active]
+                current = get_settings()
+                runtime_synced = current.profile_id == book.active and (
+                    bool(current.revision) or not active.settings.revision
+                )
+                if runtime_synced:
+                    active.settings = current
+                profile_id = values.get("profile_id", "")
+                settings = None
+                if action == "create":
+                    book.create(values.get("name", ""))
+                elif action == "switch":
+                    settings = book.select(profile_id)
+                    if settings is None and not runtime_synced:
+                        settings = active.settings
+                    if settings is not None:
+                        settings = settings.model_copy(update={"profile_id": profile_id})
+                        book.entries[profile_id].settings = settings
+                else:
+                    book.delete(profile_id)
+                profiles.save(book)
+                if settings is not None:
+                    save_settings(settings)
+        except ValueError as exc:
+            return await dashboard_page(request, error=validation_error(exc), status=422)
+        return redirect("dashboard")
 
     async def bot_controls(request, error="", *, command_submitted=False):
         configured = bool(get_settings().revision)
@@ -616,4 +757,7 @@ def build_app():
         dynamic_proxy=os.getenv("DECK_DYNAMIC_PROXY", "true") == "true",
         deck_port=int(os.getenv("DECK_PORT") or "8080"),
         backtest_port=int(os.getenv("BACKTEST_PORT") or "8082"),
+        license_public_key=os.getenv("DECK_LICENSE_PUBLIC_KEY") or DEFAULT_PUBLIC_KEY,
+        polar_organization_id=os.getenv("POLAR_ORGANIZATION_ID", ""),
+        polar_benefit_id=os.getenv("POLAR_BENEFIT_ID", ""),
     )

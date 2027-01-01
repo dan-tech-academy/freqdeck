@@ -6,9 +6,10 @@
   {{ progress(1) }}
   <h1>Set up your bot.</h1>
 </section>
-{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}<p class="notice error" role="alert">{{ error }}{% if pro_required %} <a href="/setup/license">Manage license</a>{% endif %}</p>{% endif %}
 <form method="post" class="stack">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="profile_id" value="{{ profile_id }}">
   <section class="panel stack execution">
     <fieldset class="stack">
       <legend>Execution mode</legend>
@@ -37,7 +38,13 @@
   <section class="panel stack">
     <h2>Strategy & risk</h2>
     <div class="grid">
-      <label>Strategy <select name="strategy">{% for id, info in strategies.items() %}<option value="{{ id }}" {% if id == values.strategy %}selected{% endif %}>{{ info[0] }}</option>{% endfor %}</select></label>
+      <label>Strategy
+        <select name="strategy">
+          {% for id, info in strategies.items() %}
+          <option value="{{ id }}"{% if id == values.strategy %} selected{% endif %}{% if id in pro_strategies and not pro %} disabled{% endif %}>{{ info[0] }}{% if id in pro_strategies %} (Pro){% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
       <label>Stake per trade (USDT) <input type="number" name="stake" step="0.01" min="0.01" max="100000" value="{{ values.stake }}" required></label>
       <label>Maximum open trades <input type="number" name="max_open_trades" min="1" max="10" value="{{ values.max_open_trades }}" required></label>
       <label>Max drawdown (%) <input type="number" name="max_drawdown" step="0.01" min="1" max="50" value="{{ values.max_drawdown }}" required></label>
