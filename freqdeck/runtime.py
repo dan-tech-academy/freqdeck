@@ -5,6 +5,7 @@ import sys
 import time
 from pathlib import Path
 
+from .secrets import runtime_secrets
 from .settings import Settings
 from .storage import read_config, write_json
 
@@ -21,11 +22,13 @@ def main(mode: str) -> int:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     source = Path("/var/lib/freqdeck/settings.enc")
-    key = os.environ["DECK_ENCRYPTION_KEY"]
     while not stopping:
-        data = read_config(source, key)
-        if data is not None:
-            break
+        credentials = runtime_secrets(source.parent, os.environ)
+        if credentials is not None:
+            key = credentials["DECK_ENCRYPTION_KEY"]
+            data = read_config(source, key)
+            if data is not None:
+                break
         time.sleep(1)
     else:
         return 0
@@ -35,9 +38,9 @@ def main(mode: str) -> int:
     write_json(
         config,
         settings.config(
-            api_password=os.environ["FT_API_PASSWORD"],
-            api_jwt=os.environ["FT_API_JWT"],
-            ws_token=os.environ["FT_WS_TOKEN"],
+            api_password=credentials["FT_API_PASSWORD"],
+            api_jwt=credentials["FT_API_JWT"],
+            ws_token=credentials["FT_WS_TOKEN"],
             backtest=mode == "webserver",
         ),
     )

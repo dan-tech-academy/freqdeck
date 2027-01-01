@@ -17,21 +17,22 @@ x-runtime: &runtime
     - no-new-privileges:true
   cap_drop: [ALL]
 
-x-freqtrade-env: &freqtrade-env
-  DECK_ENCRYPTION_KEY: ${DECK_ENCRYPTION_KEY:?Run install.sh first}
-  FT_API_PASSWORD: ${FT_API_PASSWORD:?Run install.sh first}
-
 services:
   manager:
     build:
       context: .
       dockerfile: Dockerfile.manager
     environment:
-      <<: *freqtrade-env
-      BT_ENCRYPTION_KEY: ${BT_ENCRYPTION_KEY:?Run install.sh first}
-      DECK_SESSION_KEY: ${DECK_SESSION_KEY:?Run install.sh first}
-      DECK_ADMIN_PASSWORD: ${DECK_ADMIN_PASSWORD:?Run install.sh first}
-      BACKTEST_URL: ${BACKTEST_URL:?Run install.sh first}
+      DECK_ENCRYPTION_KEY: ${DECK_ENCRYPTION_KEY:-}
+      BT_ENCRYPTION_KEY: ${BT_ENCRYPTION_KEY:-}
+      DECK_SESSION_KEY: ${DECK_SESSION_KEY:-}
+      DECK_ADMIN_PASSWORD: ${DECK_ADMIN_PASSWORD:-}
+      FT_API_PASSWORD: ${FT_API_PASSWORD:-}
+      FT_API_JWT: ${FT_API_JWT:-}
+      FT_WS_TOKEN: ${FT_WS_TOKEN:-}
+      BT_API_JWT: ${BT_API_JWT:-}
+      BT_WS_TOKEN: ${BT_WS_TOKEN:-}
+      BACKTEST_URL: ${BACKTEST_URL:-}
       DECK_TLS: ${DECK_TLS:-false}
     volumes:
       - state:/var/lib/freqdeck
@@ -44,10 +45,6 @@ services:
   trade:
     <<: *runtime
     command: [trade]
-    environment:
-      <<: *freqtrade-env
-      FT_API_JWT: ${FT_API_JWT:?Run install.sh first}
-      FT_WS_TOKEN: ${FT_WS_TOKEN:?Run install.sh first}
     volumes:
       - state:/var/lib/freqdeck:ro
       - trades:/freqtrade/user_data
@@ -55,11 +52,6 @@ services:
   backtest:
     <<: *runtime
     command: [webserver]
-    environment:
-      <<: *freqtrade-env
-      DECK_ENCRYPTION_KEY: ${BT_ENCRYPTION_KEY:?Run install.sh first}
-      FT_API_JWT: ${BT_API_JWT:?Run install.sh first}
-      FT_WS_TOKEN: ${BT_WS_TOKEN:?Run install.sh first}
     volumes:
       - backtest_state:/var/lib/freqdeck:ro
       - backtests:/freqtrade/user_data
@@ -71,11 +63,26 @@ services:
       - manager
       - trade
       - backtest
-    environment:
-      DECK_DOMAIN: ${DECK_DOMAIN:-}
+    command: [caddy, run, --resume, --config, /etc/caddy/FreqDeck, --adapter, caddyfile]
+    configs:
+      - source: caddy_bootstrap
+        target: /etc/caddy/FreqDeck
+    ports:
+      - "${DECK_BIND:-0.0.0.0}:${DECK_PORT:-8080}:8080"
+      - "${DECK_BIND:-0.0.0.0}:${BACKTEST_PORT:-8082}:8082"
+      - "80:80"
+      - "443:443"
+      - "8443:8443"
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+
+configs:
+  caddy_bootstrap:
+    content: |
+      {
+        admin 0.0.0.0:2019
+      }
 
 volumes:
   state:

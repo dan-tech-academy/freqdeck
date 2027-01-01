@@ -1,6 +1,12 @@
 services:
+  manager:
+    environment:
+      DECK_DYNAMIC_PROXY: "false"
   proxy:
-    ports:
+    command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
+    environment:
+      DECK_DOMAIN: ${DECK_DOMAIN:-}
+    ports: !override
       - "80:80"
       - "443:443"
       - "8443:8443"

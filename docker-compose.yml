@@ -1,36 +1,86 @@
----
+name: freqdeck
+
+x-runtime: &runtime
+  image: ghcr.io/dan-tech-academy/freqdeck-runtime:latest
+  restart: unless-stopped
+  stop_grace_period: 35s
+  depends_on:
+    - manager
+  tmpfs:
+    - /run/freqdeck:mode=0700,uid=1000,gid=1000
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+
 services:
-  freqtrade:
-    image: freqtradeorg/freqtrade:stable
-    # image: freqtradeorg/freqtrade:develop
-    # Use plotting image
-    # image: freqtradeorg/freqtrade:develop_plot
-    # # Enable GPU Image and GPU Resources (only relevant for freqAI)
-    # # Make sure to uncomment the whole deploy section
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: 1
-    #           capabilities: [gpu]
-    # Build step - only needed when additional dependencies are needed
-    # build:
-    #   context: .
-    #   dockerfile: "./docker/Dockerfile.custom"
-    restart: unless-stopped
-    container_name: freqtrade
+  manager:
+    image: ghcr.io/dan-tech-academy/freqdeck-manager:latest
+    environment:
+      DECK_ENCRYPTION_KEY: ${DECK_ENCRYPTION_KEY:-}
+      BT_ENCRYPTION_KEY: ${BT_ENCRYPTION_KEY:-}
+      DECK_SESSION_KEY: ${DECK_SESSION_KEY:-}
+      DECK_ADMIN_PASSWORD: ${DECK_ADMIN_PASSWORD:-}
+      FT_API_PASSWORD: ${FT_API_PASSWORD:-}
+      FT_API_JWT: ${FT_API_JWT:-}
+      FT_WS_TOKEN: ${FT_WS_TOKEN:-}
+      BT_API_JWT: ${BT_API_JWT:-}
+      BT_WS_TOKEN: ${BT_WS_TOKEN:-}
+      BACKTEST_URL: ${BACKTEST_URL:-}
+      DECK_TLS: ${DECK_TLS:-false}
     volumes:
-      - "./user_data:/freqtrade/user_data"
-    # Expose api on port 8080 (localhost only)
-    # Please read the https://www.freqtrade.io/en/stable/rest-api/ documentation
-    # for more information.
+      - state:/var/lib/freqdeck
+      - backtest_state:/var/lib/freqdeck-backtest
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  trade:
+    <<: *runtime
+    command: [trade]
+    volumes:
+      - state:/var/lib/freqdeck:ro
+      - trades:/freqtrade/user_data
+
+  backtest:
+    <<: *runtime
+    command: [webserver]
+    volumes:
+      - backtest_state:/var/lib/freqdeck:ro
+      - backtests:/freqtrade/user_data
+
+  proxy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on:
+      - manager
+      - trade
+      - backtest
+    command: [caddy, run, --resume, --config, /etc/caddy/FreqDeck, --adapter, caddyfile]
+    configs:
+      - source: caddy_bootstrap
+        target: /etc/caddy/FreqDeck
     ports:
-      - "127.0.0.1:8080:8080"
-    # Default command used when running `docker compose up`
-    command: >
-      trade
-      --logfile /freqtrade/user_data/logs/freqtrade.log
-      --db-url sqlite:////freqtrade/user_data/tradesv3.sqlite
-      --config /freqtrade/user_data/config.json
-      --strategy SampleStrategy
+      - "${DECK_BIND:-0.0.0.0}:${DECK_PORT:-8080}:8080"
+      - "${DECK_BIND:-0.0.0.0}:${BACKTEST_PORT:-8082}:8082"
+      - "80:80"
+      - "443:443"
+      - "8443:8443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+configs:
+  caddy_bootstrap:
+    content: |
+      {
+        admin 0.0.0.0:2019
+      }
+
+volumes:
+  state:
+  backtest_state:
+  trades:
+  backtests:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Trade dashboard{% endblock %}
+{% block layout %}compact{% endblock %}
+{% block body %}
+{% if error %}
+<p class="notice error" role="alert">{{ error }}</p>
+{% else %}
+<section class="intro">
+  <h1>Opening FreqUI.</h1>
+  <p id="frequi-entry" data-entry="{{ entry | tojson | forceescape }}">JavaScript is required to open FreqUI.</p>
+  <script defer src="/setup/static/frequi.js"></script>
+</section>
+{% endif %}
+{% endblock %}

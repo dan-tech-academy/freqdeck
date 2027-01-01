@@ -5,13 +5,27 @@
 [![FreqDeck checks](https://github.com/dan-tech-academy/freqdeck/actions/workflows/freqdeck.yml/badge.svg)](https://github.com/dan-tech-academy/freqdeck/actions/workflows/freqdeck.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
-FreqDeck is a fork of [Freqtrade](https://github.com/freqtrade/freqtrade) for running a trading bot on your own Ubuntu VPS. It adds an installer and a lightweight setup wizard. Freqtrade still executes every order, manages Telegram trade notifications, and provides the official FreqUI dashboard and backtester.
+FreqDeck is a fork of [Freqtrade](https://github.com/freqtrade/freqtrade) for running a trading bot on your own server. It adds a lightweight setup wizard and dashboard. Freqtrade still executes every order, manages Telegram trade notifications, and provides the official FreqUI dashboard and backtester.
 
 [Install](#install) · [Set up the bot](#set-up-the-bot) · [Performance and trade history](#performance-and-trade-history) · [Backtest](#backtest) · [Screenshots](#screenshots) · [Operate and troubleshoot](#operate-and-troubleshoot) · [Upstream Freqtrade](#upstream-freqtrade)
 
 ## Install
 
-On an Ubuntu VPS with Git and Python 3, clone this repository and run the installer:
+Save [`docker-compose.yml`](docker-compose.yml) in a directory on a Linux x86-64 host with Docker and Docker Compose v2.24.4 or newer. Run this from that directory:
+
+```sh
+docker compose up -d
+```
+
+Open `http://SERVER_IP:8080/` and create an admin password within 15 minutes. If the window expires, run `docker compose restart manager` and try again. No `.env` file or installer is needed.
+
+On a VPS, restrict ports **8080** and **8082** to trusted clients with your provider firewall, or use an SSH tunnel. HTTP is not encrypted. To enable HTTPS, point a DNS name at the server, allow inbound TCP **80** and **443**, and save the domain under **Dashboard → Domain and HTTPS**. Use the HTTPS link after Caddy obtains the certificate. Allow TCP **8443** if you want HTTPS Backtest access. Clear the domain in the same form to turn HTTPS off.
+
+To build from a checkout instead of pulling the published images, run `docker compose -f freqdeck/compose.yaml up -d --build` from the repository root.
+
+### Alternative: Ubuntu installer
+
+For a loopback-only install, custom ports, or an installer-managed domain, clone the repository and use `install.sh`:
 
 ```sh
 git clone https://github.com/dan-tech-academy/freqdeck.git
@@ -33,10 +47,10 @@ Open `http://127.0.0.1:8080/setup/` through the tunnel. For direct unencrypted I
 
 ## Set up the bot
 
-1. Sign in to `/setup/` using the wizard password. Choose Binance, OKX, or Bybit spot; enter one or more USDT pairs, choose a bundled strategy, then set stake size and the maximum number of open trades.
+1. After creating your admin password (or signing in with the password printed by the installer), choose Binance, OKX, or Bybit spot; enter one or more USDT pairs, choose a bundled strategy, then set stake size and the maximum number of open trades.
 2. Leave **Dry-run** selected while evaluating the bot. It uses real market data and simulated orders, with no private keys needed. To select live mode you must provide the exchange credentials (including the OKX passphrase) and type `LIVE`. Disable withdrawal permission and restrict API keys to the VPS IP if supported. FreqDeck cannot verify exchange-side key permissions.
 3. Optionally create a dedicated bot with [@BotFather](https://t.me/BotFather), send it `/start`, then **Detect chats** and copy the right chat ID. **Send a test** before saving. A private chat can receive alerts and issue Freqtrade commands; groups only receive alerts. If Telegram already has a poller/webhook for the token, use a fresh token or supply the chat ID manually. The wizard sends a realized PnL summary for the previous UTC day and an API-down alert after four missed checks (about two minutes). It cannot alert if the entire VPS or manager is down.
-4. Open the trade dashboard and click **Login**. Use the FreqUI credentials, then use FreqUI to start the bot and review open trades, history, PnL, and logs. The bot boots **stopped**, including after updates or a VPS restart. Before reconfiguring a live bot, resolve open positions and stop it in FreqUI; do not assume stopping or editing the configuration closes positions.
+4. Use **Dashboard** to check status and start or stop the bot. **Trade dashboard** opens FreqUI without asking for a second password. FreqUI uses its own session, so sign out there as well if you are on a shared computer. The bot boots **stopped**, including after updates or a VPS restart. Before reconfiguring a live bot, resolve open positions and stop it; do not assume stopping or editing the configuration closes positions.
 
 The drawdown setting uses Freqtrade's native **MaxDrawdown** equity protection. It looks back seven days at closed trades and locks new entries for up to 24 hours if drawdown exceeds the chosen percentage. It does not liquidate positions or guarantee a loss limit.
 
@@ -46,7 +60,7 @@ Sign in to FreqDeck and choose **Performance** to see PnL, win rate, open and cl
 
 ## Backtest
 
-Open the separate **Backtest** URL and sign in with the same FreqUI credentials. In **Download data**, select the configured exchange, spot pairs, and the **15m** timeframe. Download enough candles to cover your test plus at least three extra days for strategy warmup. Once the download finishes, open **Backtest**, choose a date range, strategy, and **Enable protections** to simulate the drawdown lock, then start the run. FreqUI shows the results and saves run history. This service never receives live exchange credentials and uses its own data volume.
+Open **Backtest** from the FreqDeck dashboard. In **Download data**, select the configured exchange, spot pairs, and the **15m** timeframe. Download enough candles to cover your test plus at least three extra days for strategy warmup. Once the download finishes, open **Backtest**, choose a date range, strategy, and **Enable protections** to simulate the drawdown lock, then start the run. FreqUI shows the results and saves run history. This service never receives live exchange credentials and uses its own data volume.
 
 Backtests do not predict future performance. These bundled strategies are examples, not investment recommendations.
 
@@ -85,7 +99,8 @@ The trading dashboard and backtesting screens below are native FreqUI. The sampl
 
 ## Operate and troubleshoot
 
-- Run `./install.sh` again to rebuild or reprint the URLs and existing passwords. Keep `freqdeck/.env` private. It contains the encryption key and credentials and is ignored by Git. Back up this file **separately** from the encrypted settings volume; losing the key makes existing settings unreadable.
+- To update a Compose install, run `docker compose pull && docker compose up -d`. Back up the state volumes securely: the manager stores generated secrets in `secrets.json` alongside the encrypted settings. Losing the encryption key makes those settings unreadable.
+- If you used the installer, run `./install.sh` again to rebuild or reprint the URLs and passwords. Keep `freqdeck/.env` private; it contains your encryption key and credentials.
 - The wizard writes authenticated encrypted settings to a Docker volume. Each Freqtrade container generates its own `config.json` in memory-backed storage and restarts when settings change. Freqtrade's trade database is isolated by exchange and by live/dry mode. Do not use `docker compose down -v` unless you intend to delete the settings, trade records, and backtests.
 - Inspect logs with `docker logs freqdeck-trade-1` and `docker logs freqdeck-backtest-1`. If a venue is blocked in your VPS region, choose a locally supported exchange; do not work around exchange restrictions.
 - The stack uses the official `freqtradeorg/freqtrade:2026.10` image with its bundled FreqUI. If Docker Hub is rate-limited, use a trusted pull-through registry and supply the replacement image with the `FREQTRADE_IMAGE` environment variable.

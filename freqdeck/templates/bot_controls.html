@@ -1,0 +1,15 @@
+<section id="bot-controls" class="panel stack"{% if configured %}
+  hx-get="/setup/bot/status" hx-trigger="every 10s" hx-swap="outerHTML" hx-sync="this:drop"{% endif %}>
+  <h2>Trading bot</h2>
+  <p aria-live="polite">Status: <strong>{{ bot_status }}</strong></p>
+  {% if bot_error %}<p class="notice error" role="alert">{{ bot_error }}</p>{% endif %}
+  {% if command_submitted %}<p class="notice" role="status">Command sent.</p>{% endif %}
+  {% if bot_status in ["Stopped", "Running", "Paused"] %}
+  {% set command = "stop" if bot_status in ["Running", "Paused"] else "start" %}
+  <form action="/setup/bot/{{ command }}" method="post"
+    hx-post="/setup/bot/{{ command }}" hx-target="#bot-controls" hx-swap="outerHTML" hx-sync="#bot-controls:replace">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="primary" type="submit">{{ "Stop bot" if command == "stop" else "Start bot" }}</button>
+  </form>
+  {% endif %}
+</section>
