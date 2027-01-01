@@ -288,3 +288,33 @@ def test_pro_profiles_limit_switch_persistence_and_deletion(tmp_path, signing_ke
         assert profile_action(client, token, "delete", profile_id=swing).status_code == 303
         assert swing not in read_config(profile_path, key)["entries"]
         assert profile_action(client, token, "create", name="trend").status_code == 422
+
+
+def test_interrupted_profile_switch_can_be_retried(tmp_path, signing_key, upstream, monkeypatch):
+    client, key = client_factory(tmp_path, signing_key)
+    book_path = tmp_path / "profiles.enc"
+    active_path = tmp_path / "settings.enc"
+    with client:
+        token = login(client)
+        assert activate(client, token, sign_license(payload(), signing_key[0])).status_code == 303
+        assert set_trading(client, token, stake="75").status_code == 303
+        assert profile_action(client, token, "create", name="Swing").status_code == 303
+        swing = next(i for i in read_config(book_path, key)["entries"] if i != "default")
+        assert profile_action(client, token, "switch", profile_id=swing).status_code == 303
+        assert set_trading(client, token, stake="25").status_code == 303
+        assert profile_action(client, token, "switch", profile_id="default").status_code == 303
+
+        def fail_runtime_write(path, key, data):
+            if path == active_path:
+                raise OSError("interrupted switch")
+            write_config(path, key, data)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(deck_app, "write_config", fail_runtime_write)
+            with pytest.raises(OSError, match="interrupted switch"):
+                profile_action(client, token, "switch", profile_id=swing)
+        assert read_config(book_path, key)["active"] == swing
+        assert read_config(active_path, key)["stake"] == "75"
+        assert profile_action(client, token, "switch", profile_id=swing).status_code == 303
+        assert read_config(active_path, key)["stake"] == "25"
+        assert read_config(book_path, key)["entries"]["default"]["settings"]["stake"] == "75"

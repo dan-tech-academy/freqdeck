@@ -585,19 +585,29 @@ def create_app(  # noqa: C901
                 if licenses.active() is None:
                     raise ValueError("Additional bot profiles require FreqDeck Pro.")
                 book = profiles.load()
-                book.entries[book.active].settings = get_settings()
+                active = book.entries[book.active]
+                current = get_settings()
+                runtime_synced = current.profile_id == book.active and (
+                    bool(current.revision) or not active.settings.revision
+                )
+                if runtime_synced:
+                    active.settings = current
                 profile_id = values.get("profile_id", "")
+                settings = None
                 if action == "create":
                     book.create(values.get("name", ""))
                 elif action == "switch":
                     settings = book.select(profile_id)
+                    if settings is None and not runtime_synced:
+                        settings = active.settings
                     if settings is not None:
                         settings = settings.model_copy(update={"profile_id": profile_id})
                         book.entries[profile_id].settings = settings
-                        save_settings(settings)
                 else:
                     book.delete(profile_id)
                 profiles.save(book)
+                if settings is not None:
+                    save_settings(settings)
         except ValueError as exc:
             return await dashboard_page(request, error=validation_error(exc), status=422)
         return redirect("dashboard")
