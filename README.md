@@ -68,9 +68,11 @@ Sign in to FreqDeck and choose **Performance** to see PnL, win rate, open and cl
 
 ## Backtest
 
-Open **Backtest** from the FreqDeck dashboard. In **Download data**, select the configured exchange, spot pairs, and the **15m** timeframe. Download enough candles to cover your test plus at least three extra days for strategy warmup. Once the download finishes, open **Backtest**, choose a date range, strategy, and **Enable protections** to simulate the drawdown lock, then start the run. FreqUI shows the results and saves run history. This service never receives live exchange credentials and uses its own data volume.
+Open **Backtest** from the FreqDeck dashboard, select 7, 30, or 90 completed UTC days, and run the active profile's strategy and pairs. If candles are missing, choose **Download candles and retry**. The test uses native strategy protections but does not simulate FreqDeck's daily realized loss cap. **Open FreqUI Backtest** is available for manual runs and FreqUI history. The service never receives live exchange credentials and uses its own data volume.
 
 Backtests do not predict future performance. These bundled strategies are examples, not investment recommendations.
+
+Configure **Risk Guard** in Trading setup. The daily realized loss cap pauses new entries when checked at or above the cap; it does not close trades or guarantee a loss limit. From the Dashboard, **Emergency Stop** stops the bot from managing positions. You can also request exit orders before stopping, but check order status and fills on your exchange.
 
 ## Screenshots
 

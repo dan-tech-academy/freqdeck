@@ -50,6 +50,9 @@ class Settings(BaseModel):
     stake: Decimal = Field(default=Decimal(50), gt=0, le=100_000, decimal_places=2)
     max_open_trades: int = Field(default=3, ge=1, le=10)
     max_drawdown: Decimal = Field(default=Decimal(10), ge=1, le=50, decimal_places=2)
+    cooldown_minutes: int = Field(default=30, ge=0, le=1440)
+    stoploss_guard_limit: int = Field(default=3, ge=0, le=20)
+    daily_loss_cap: Decimal = Field(default=Decimal(5), ge=0, le=50, decimal_places=2)
     dry_run: bool = True
     telegram_token: str = Field(default="", max_length=128)
     telegram_chat_id: str = Field(default="", max_length=20)
@@ -90,11 +93,14 @@ class Settings(BaseModel):
     def bot_name(self) -> str:
         """Return the bot name shown in FreqUI and checked by the monitor."""
         mode = "dry-run" if self.dry_run else "LIVE"
-        return f"FreqDeck | {EXCHANGES[self.exchange]} | {mode}"
+        suffix = f" | {self.revision[:12]}" if self.revision else ""
+        return f"FreqDeck | {EXCHANGES[self.exchange]} | {mode}{suffix}"
 
     def backtest_settings(self) -> dict:
         """Return sanitized settings with a revision derived from the backtest config."""
-        data = self.model_dump(mode="json", exclude={"profile_id", "revision"}) | {
+        data = self.model_dump(
+            mode="json", exclude={"profile_id", "revision", "daily_loss_cap"}
+        ) | {
             "dry_run": True,
             "api_key": "",
             "api_secret": "",
@@ -103,8 +109,38 @@ class Settings(BaseModel):
             "telegram_chat_id": "",
         }
         relevant = self.config(api_password="", api_jwt="", ws_token="", backtest=True)
+        relevant.pop("bot_name")
         revision = hashlib.sha256(json.dumps(relevant, sort_keys=True).encode()).hexdigest()
         return data | {"revision": revision}
+
+    @property
+    def backtest_name(self) -> str:
+        return f"FreqDeck Backtest | {self.backtest_settings()['revision'][:16]}"
+
+    def protections(self) -> list[dict]:
+        protections = [
+            {
+                "method": "MaxDrawdown",
+                "calculation_mode": "equity",
+                "lookback_period": 7 * 24 * 60,
+                "trade_limit": 1,
+                "stop_duration": 24 * 60,
+                "max_allowed_drawdown": float(self.max_drawdown) / 100,
+            }
+        ]
+        if self.cooldown_minutes:
+            protections.append({"method": "CooldownPeriod", "stop_duration": self.cooldown_minutes})
+        if self.stoploss_guard_limit:
+            protections.append(
+                {
+                    "method": "StoplossGuard",
+                    "lookback_period": 24 * 60,
+                    "trade_limit": self.stoploss_guard_limit,
+                    "stop_duration": 60,
+                    "only_per_pair": False,
+                }
+            )
+        return protections
 
     def config(
         self, *, api_password: str, api_jwt: str, ws_token: str, backtest: bool = False
@@ -135,7 +171,8 @@ class Settings(BaseModel):
             "entry_pricing": {"price_side": "same", "use_order_book": True, "order_book_top": 1},
             "exit_pricing": {"price_side": "same", "use_order_book": True, "order_book_top": 1},
             "freqdeck_max_drawdown": float(self.max_drawdown) / 100,
-            "bot_name": "FreqDeck Backtest" if backtest else self.bot_name,
+            "freqdeck_protections": self.protections(),
+            "bot_name": f"FreqDeck Backtest | {self.revision[:16]}" if backtest else self.bot_name,
             "api_server": {
                 "enabled": True,
                 "listen_ip_address": "0.0.0.0",  # noqa: S104
@@ -179,6 +216,12 @@ def update_trading(current: Settings, values: dict, *, pro: bool = False) -> Set
         key: values.get(key, "")
         for key in ("pairs", "strategy", "stake", "max_open_trades", "max_drawdown")
     }
+    fields.update(
+        {
+            key: values.get(key, getattr(current, key))
+            for key in ("cooldown_minutes", "stoploss_guard_limit", "daily_loss_cap")
+        }
+    )
     for key in ("api_key", "api_secret", "passphrase"):
         fields[key] = values.get(key, "").strip() or (
             getattr(current, key) if current.exchange == exchange else ""

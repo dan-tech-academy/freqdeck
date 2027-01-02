@@ -260,7 +260,7 @@ def test_dashboard_backtest_link_uses_published_http_port(tmp_path):
     ):
         with TestClient(app, base_url=origin, follow_redirects=False) as client:
             login(client)
-            page = client.get("/setup/dashboard")
+            page = client.get("/setup/backtest")
             assert f'href="{expected}/setup/frequi/backtest"' in page.text
 
 

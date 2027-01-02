@@ -242,6 +242,10 @@ button[disabled] { opacity: .55; cursor: wait; }
 .link { min-height: 0; padding: 0; background: transparent; font-weight: 500; }
 .link:hover { text-decoration: underline; }
 .primary { background: var(--accent-fill); color: var(--on-accent); }
+.danger-button { background: var(--danger-soft); color: var(--danger); }
+.emergency-controls { padding: var(--space-md); border-radius: var(--control); background: var(--field); }
+.checkbox { display: flex; align-items: center; gap: var(--space-sm); }
+.checkbox input { width: 1rem; min-height: 1rem; padding: 0; margin: 0; accent-color: var(--accent-fill); }
 
 fieldset { margin: 0; padding: 0; border: 0; }
 legend { padding: 0; margin-bottom: .75rem; }
@@ -261,8 +265,9 @@ legend { padding: 0; margin-bottom: .75rem; }
 .segments input:checked + span { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); }
 .segments input:focus-visible + span { box-shadow: var(--focus-ring); }
 .execution:has([value="dry"]:checked) .live-confirmation { display: none; }
-.live-confirmation { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); align-items: center; gap: 1rem; }
+.live-confirmation label { max-width: 16rem; }
 .live-confirmation input { background: var(--surface); }
+.note { color: var(--secondary); font-size: .875rem; }
 
 .form-footer { display: flex; justify-content: flex-end; }
 .notice ul { padding-left: 1.25rem; }
@@ -322,6 +327,7 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 }
 
 .metrics dd { text-align: left; font-size: clamp(1.15rem, 3vw, 1.75rem); font-weight: 900; line-height: 1.2; }
+#backtest-result .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .metrics small { display: block; font-size: .875rem; font-weight: 700; margin-top: .3rem; }
 .gain { color: var(--success); }
 .loss { color: var(--danger); }
@@ -376,7 +382,7 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 }
 
 @media (max-width: 35rem) {
-  .grid, .live-confirmation { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: 1fr; }
   .site-header nav { column-gap: .75rem; }
   .intro::after { opacity: .22; }
   .form-footer .primary { width: 100%; }

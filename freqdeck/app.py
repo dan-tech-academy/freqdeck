@@ -21,6 +21,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import HTTPConnection
 
 from .admin import Admin, password_record
+from .backtest import LOOKBACKS, BacktestAPI, BacktestRun
 from .bot import BACKTEST_API, TRADE_API, BotAPI
 from .license import DEFAULT_PUBLIC_KEY, MAX_KEY_LENGTH, LicenseStore, LicenseUnavailable
 from .monitor import monitor
@@ -139,6 +140,8 @@ def create_app(  # noqa: C901
     settings_lock = asyncio.Lock()
     admin_lock = asyncio.Lock()
     domain_lock = asyncio.Lock()
+    backtest_lock = asyncio.Lock()
+    backtest_run: BacktestRun | None = None
 
     def get_domain():
         return read_json(domain_file, {}).get("domain", "")
@@ -146,16 +149,22 @@ def create_app(  # noqa: C901
     def get_settings():
         return Settings.model_validate(read_config(config_file, encryption_key) or {})
 
-    def save_settings(settings: Settings):
-        backtest_file = backtest_dir / "settings.enc"
+    backtest_file = backtest_dir / "settings.enc"
+
+    def sync_backtest_settings(settings: Settings):
         if not settings.revision:
-            config_file.unlink(missing_ok=True)
             backtest_file.unlink(missing_ok=True)
             return
         backtest = settings.backtest_settings()
         previous = read_config(backtest_file, backtest_key)
         if previous is None or previous.get("revision") != backtest["revision"]:
             write_config(backtest_file, backtest_key, backtest)
+
+    def save_settings(settings: Settings):
+        sync_backtest_settings(settings)
+        if not settings.revision:
+            config_file.unlink(missing_ok=True)
+            return
         write_config(config_file, encryption_key, settings.model_dump(mode="json"))
 
     def save_active_settings(settings: Settings) -> None:
@@ -171,6 +180,7 @@ def create_app(  # noqa: C901
 
     @asynccontextmanager
     async def lifespan(app):
+        sync_backtest_settings(get_settings())
         app.state.setup_deadline = time.monotonic() + SETUP_WINDOW
         async with httpx.AsyncClient(timeout=6, trust_env=False) as client:
             app.state.http = client
@@ -184,6 +194,7 @@ def create_app(  # noqa: C901
                             TRADE_API,
                             api_password,
                             data_dir / "monitor.json",
+                            settings_lock,
                         )
                     )
                 )
@@ -400,6 +411,8 @@ def create_app(  # noqa: C901
             values=values,
             exchanges=EXCHANGES,
             strategies=STRATEGIES,
+            active_risk=current.protections() if current.revision else [],
+            active_daily_cap=current.daily_loss_cap if current.revision else 0,
             secret_previews={
                 field: mask_secret(getattr(current, field))
                 for field in ("api_key", "api_secret", "passphrase")
@@ -443,6 +456,9 @@ def create_app(  # noqa: C901
                     "stake",
                     "max_open_trades",
                     "max_drawdown",
+                    "cooldown_minutes",
+                    "stoploss_guard_limit",
+                    "daily_loss_cap",
                     "mode",
                 )
                 if key in values
@@ -547,7 +563,7 @@ def create_app(  # noqa: C901
     def bot_api(request, url=TRADE_API):
         return BotAPI(request.app.state.http, api_password, url)
 
-    async def dashboard_page(request, *, error="", status=200):
+    async def dashboard_page(request, *, error="", status=200, bot_message=""):
         current = get_settings()
         configured = bool(current.revision)
         book = profiles.load()
@@ -562,6 +578,7 @@ def create_app(  # noqa: C901
             exchange=EXCHANGES[current.exchange],
             strategy=STRATEGIES[current.strategy][0],
             bot_status=await bot_api(request).status() if configured else "Not configured",
+            bot_message=bot_message,
             domain=get_domain(),
             dynamic_proxy=dynamic_proxy,
             profile_names={
@@ -621,7 +638,7 @@ def create_app(  # noqa: C901
             return await dashboard_page(request, error=validation_error(exc), status=422)
         return redirect("dashboard")
 
-    async def bot_controls(request, error="", *, command_submitted=False):
+    async def bot_controls(request, error="", *, command_submitted=False, bot_message=""):
         configured = bool(get_settings().revision)
         bot_status = await bot_api(request).status() if configured else "Not configured"
         return render(
@@ -631,6 +648,7 @@ def create_app(  # noqa: C901
             bot_status=bot_status,
             bot_error=error,
             command_submitted=command_submitted,
+            bot_message=bot_message,
         )
 
     @app.get("/setup/bot/status")
@@ -640,23 +658,54 @@ def create_app(  # noqa: C901
         return await bot_controls(request)
 
     @app.post("/setup/bot/{command}")
-    async def change_bot(request: Request, command: Literal["start", "stop"]):
+    async def change_bot(request: Request, command: Literal["start", "stop", "kill"]):
         partial = request.headers.get("HX-Request") == "true"
         if not signed_in(request):
             return (
                 Response(headers={"HX-Redirect": "/setup/login"}) if partial else redirect("login")
             )
-        await form(request)
+        values = await form(request)
         error = ""
-        if not get_settings().revision:
-            error = "Save trading settings first."
-        else:
-            try:
-                await bot_api(request).command(command)
-            except httpx.HTTPError:
-                error = f"Could not {command} the bot. Check the bot status and try again."
+        message = ""
+        async with settings_lock:
+            current = get_settings()
+            if not current.revision:
+                error = "Save trading settings first."
+            elif command == "kill":
+                close_open = values.get("close_open") == "on"
+                failures = await bot_api(request).emergency_stop(close_open=close_open)
+                if failures:
+                    error = f"Emergency stop incomplete. Could not {', '.join(failures)}."
+                else:
+                    message = "Emergency stop sent."
+                if close_open and "request exits for open trades" not in failures:
+                    message += " Exit orders requested. Confirm fills on your exchange."
+                if current.telegram_token:
+                    try:
+                        await send_message(
+                            request.app.state.http,
+                            current.telegram_token,
+                            current.telegram_chat_id,
+                            f"FreqDeck: {error or message.strip()}",
+                        )
+                    except TelegramError:
+                        message += " Telegram notification could not be sent."
+            else:
+                try:
+                    await bot_api(request).command(command)
+                except httpx.HTTPError:
+                    error = f"Could not {command} the bot. Check the bot status and try again."
         if partial:
-            return await bot_controls(request, error, command_submitted=not error)
+            return await bot_controls(
+                request,
+                error,
+                command_submitted=not error and command != "kill",
+                bot_message=message.strip(),
+            )
+        if command == "kill" and (error or message):
+            return await dashboard_page(
+                request, error=error, status=503 if error else 200, bot_message=message.strip()
+            )
         if error:
             return await dashboard_page(request, error=error, status=503)
         return redirect("dashboard")
@@ -698,6 +747,75 @@ def create_app(  # noqa: C901
                 )
             return redirect("login")
         return render(request, "frequi", backtest=backtest)
+
+    def backtest_page(request, *, run=None, error="", partial=False):
+        current = get_settings()
+        return render(
+            request,
+            "backtest_result" if partial else "backtest",
+            configured=bool(current.revision),
+            strategy=STRATEGIES[current.strategy][0],
+            pairs=current.pairs,
+            lookbacks=LOOKBACKS,
+            revision=current.revision,
+            profile_id=current.profile_id,
+            run=run,
+            error=error,
+        )
+
+    @app.get("/setup/backtest")
+    @app.get("/setup/backtest/status")
+    async def backtest_status(request: Request):
+        partial = request.headers.get("HX-Request") == "true"
+        if not signed_in(request):
+            return (
+                Response(headers={"HX-Redirect": "/setup/login"}) if partial else redirect("login")
+            )
+        async with backtest_lock:
+            current = get_settings()
+            run = backtest_run if backtest_run and backtest_run.matches(current) else None
+            if run and run.running and request.url.path.endswith("/status"):
+                await BacktestAPI(request.app.state.http, api_password).poll(run)
+            return backtest_page(request, run=run, partial=partial)
+
+    @app.post("/setup/backtest/run")
+    @app.post("/setup/backtest/download")
+    async def start_backtest(request: Request):
+        nonlocal backtest_run
+        partial = request.headers.get("HX-Request") == "true"
+        if not signed_in(request):
+            return (
+                Response(headers={"HX-Redirect": "/setup/login"}) if partial else redirect("login")
+            )
+        values = await form(request)
+        windows = {str(day): day for day in LOOKBACKS}
+        days = windows.get(values.get("days", ""))
+        async with backtest_lock:
+            current = get_settings()
+            if not current.revision:
+                return backtest_page(request, error="Save trading settings first.", partial=partial)
+            if days is None:
+                return backtest_page(
+                    request, error="Choose a 7, 30, or 90 day window.", partial=partial
+                )
+            if (
+                values.get("revision") != current.revision
+                or values.get("profile_id") != current.profile_id
+            ):
+                return backtest_page(
+                    request,
+                    error="Your profile changed. Reload before starting a backtest.",
+                    partial=partial,
+                )
+            if backtest_run and backtest_run.running and backtest_run.matches(current):
+                await BacktestAPI(request.app.state.http, api_password).poll(backtest_run)
+                return backtest_page(request, run=backtest_run, partial=partial)
+            run = BacktestRun.create(current, days)
+            await BacktestAPI(request.app.state.http, api_password).start(
+                run, download=request.url.path.endswith("/download")
+            )
+            backtest_run = run
+            return backtest_page(request, run=run, partial=partial)
 
     @app.get("/setup/frequi/session")
     @app.get("/setup/frequi/backtest/session")

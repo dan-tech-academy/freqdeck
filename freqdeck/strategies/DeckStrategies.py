@@ -6,21 +6,12 @@ from freqtrade.templates.sample_strategy import SampleStrategy as UpstreamSample
 
 
 class DeckProtection:
-    """Apply FreqDeck's drawdown limit to a strategy."""
+    """Apply FreqDeck's risk settings through native strategy protections."""
 
     @property
     def protections(self):
         """Return the native Freqtrade drawdown protection settings."""
-        return [
-            {
-                "method": "MaxDrawdown",
-                "calculation_mode": "equity",
-                "lookback_period": 7 * 24 * 60,
-                "trade_limit": 1,
-                "stop_duration": 24 * 60,
-                "max_allowed_drawdown": self.config["freqdeck_max_drawdown"],
-            }
-        ]
+        return self.config["freqdeck_protections"]
 
 
 class SampleStrategy(DeckProtection, UpstreamSampleStrategy):  # type: ignore[override]

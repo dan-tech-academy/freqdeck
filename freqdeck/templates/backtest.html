@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Backtest{% endblock %}
+{% block body %}
+<section class="intro">
+  <h1>Backtest</h1>
+  <p>Simulate your active strategy on historical data without placing orders.</p>
+</section>
+<section class="panel stack">
+  {% if configured %}
+  <div class="grid">
+    <div><h2>{{ strategy }}</h2><p>{{ pairs }}</p></div>
+    <form class="stack" action="/setup/backtest/run" method="post"
+      hx-post="/setup/backtest/run" hx-target="#backtest-result" hx-swap="outerHTML"
+      hx-sync="#backtest-result:replace" hx-disabled-elt="find button">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <input type="hidden" name="profile_id" value="{{ profile_id }}">
+      <label>Lookback window
+        <select name="days">
+          {% for days in lookbacks %}<option value="{{ days }}"{% if days == (run.days if run else 30) %} selected{% endif %}>{{ days }} days</option>{% endfor %}
+        </select>
+      </label>
+      <div class="actions"><button type="submit" class="primary">Run Backtest</button></div>
+    </form>
+  </div>
+  <p class="note">Uses completed UTC days and native strategy protections. The dashboard’s realized daily loss cap is not simulated.</p>
+  {% else %}
+  <p>Save trading settings before running a backtest.</p>
+  <div class="actions"><a class="button primary" href="/setup/trading">Trading setup</a></div>
+  {% endif %}
+  <div class="actions"><a class="button" href="{{ backtest_url }}">Open FreqUI Backtest</a></div>
+</section>
+{% include "backtest_result.html" %}
+{% endblock %}
