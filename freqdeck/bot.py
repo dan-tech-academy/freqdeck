@@ -31,7 +31,13 @@ class BotAPI:
         failures = []
         commands: list[tuple[str, str, dict | None]] = [("stopbuy", "pause new entries", None)]
         if close_open:
-            commands.append(("forceexit", "request exits for open trades", {"tradeid": "all"}))
+            commands.append(
+                (
+                    "forceexit",
+                    "request exits for open trades",
+                    {"tradeid": "all", "ordertype": "market"},
+                )
+            )
         commands.append(("stop", "stop the bot", None))
         for command, label, payload in commands:
             try:

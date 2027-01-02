@@ -39,7 +39,7 @@ def test_emergency_stop(tmp_path, monkeypatch, close_open, fail_exit):
         if url.startswith(TRADE_API) and command == "show_config":
             return httpx.Response(200, json={"state": "running"})
         if command == "forceexit":
-            assert json.loads(request.content) == {"tradeid": "all"}
+            assert json.loads(request.content) == {"tradeid": "all", "ordertype": "market"}
         calls.append(command)
         if command == "getMe":
             return httpx.Response(200, json={"ok": True, "result": {}})
