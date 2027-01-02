@@ -17,9 +17,21 @@
         <label><input type="radio" name="mode" value="dry" {% if values.mode != "live" %}checked{% endif %}><span>Dry-run</span></label>
         <label><input type="radio" name="mode" value="live" {% if values.mode == "live" %}checked{% endif %}><span>Live trading</span></label>
       </div>
-      <div class="notice live-confirmation">
+      <div class="notice stack live-confirmation">
+        <strong>Pre-Live Safety</strong>
+        <ul>
+          <li>Disable withdrawal permissions on the exchange API key.</li>
+          <li>
+            {% set names = {"MaxDrawdown": "Max Drawdown", "CooldownPeriod": "Cooldown", "StoplossGuard": "Stop-loss Guard"} %}
+            {% if active_risk %}
+            Saved protections: {% for protection in active_risk %}{{ names[protection.method] }}{% if not loop.last %}, {% endif %}{% endfor %}{% if active_daily_cap %}, Daily Loss Cap{% endif %}.
+            {% else %}
+            Review Risk Guard below before enabling real orders.
+            {% endif %}
+          </li>
+          <li>Run a backtest and try dry-run first. Neither guarantees live results.</li>
+        </ul>
         <label>Live confirmation <input name="confirmation" placeholder="Type LIVE to confirm" autocomplete="off" maxlength="4"></label>
-        <p>Disable withdrawals on this API key.</p>
       </div>
     </fieldset>
   </section>
@@ -36,7 +48,7 @@
     </div>
   </section>
   <section class="panel stack">
-    <h2>Strategy & risk</h2>
+    <h2>Strategy &amp; position size</h2>
     <div class="grid">
       <label>Strategy
         <select name="strategy">
@@ -47,8 +59,18 @@
       </label>
       <label>Stake per trade (USDT) <input type="number" name="stake" step="0.01" min="0.01" max="100000" value="{{ values.stake }}" required></label>
       <label>Maximum open trades <input type="number" name="max_open_trades" min="1" max="10" value="{{ values.max_open_trades }}" required></label>
-      <label>Max drawdown (%) <input type="number" name="max_drawdown" step="0.01" min="1" max="50" value="{{ values.max_drawdown }}" required></label>
     </div>
+  </section>
+  <section class="panel stack">
+    <h2>Risk Guard</h2>
+    <p>These protections pause entries, not exits. A loss cap does not guarantee a maximum loss.</p>
+    <div class="grid">
+      <label>Max drawdown (%) <input type="number" name="max_drawdown" step="0.01" min="1" max="50" value="{{ values.max_drawdown }}" required></label>
+      <label>Daily realized loss cap (%) <input type="number" name="daily_loss_cap" step="0.01" min="0" max="50" value="{{ values.daily_loss_cap }}" required></label>
+      <label>Cooldown after an exit (minutes) <input type="number" name="cooldown_minutes" min="0" max="1440" value="{{ values.cooldown_minutes }}" required></label>
+      <label>Stop-loss exits in 24 hours <input type="number" name="stoploss_guard_limit" min="0" max="20" value="{{ values.stoploss_guard_limit }}" required></label>
+    </div>
+    <p class="note">Set a daily cap, cooldown, or stop-loss count to zero to turn it off. The stop-loss guard pauses entries for one hour.</p>
   </section>
   <div class="form-footer">
     <button class="primary" type="submit">Save &amp; continue</button>

@@ -1,0 +1,31 @@
+<section id="backtest-result" aria-live="polite"{% if error or run %} class="panel stack"{% endif %}
+  {% if run and run.running %} hx-get="/setup/backtest/status" hx-trigger="every 2s"
+  hx-swap="outerHTML" hx-sync="this:drop"{% endif %}>
+  {% if error or (run and run.error) %}
+  <p class="notice error" role="alert">{{ error or run.error }}</p>
+  {% if run and run.missing_data %}
+  <form action="/setup/backtest/download" method="post"
+    hx-post="/setup/backtest/download" hx-target="#backtest-result" hx-swap="outerHTML"
+    hx-sync="#backtest-result:replace" hx-disabled-elt="find button">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <input type="hidden" name="profile_id" value="{{ profile_id }}">
+    <input type="hidden" name="days" value="{{ run.days }}">
+    <button class="primary" type="submit">Download candles and retry</button>
+  </form>
+  {% endif %}
+  {% elif run and run.running %}
+  <p role="status">{{ "Running backtest" if run.phase == "backtest" else "Downloading historical candles" }} for the {{ run.days }}-day window.</p>
+  <noscript><a class="button" href="/setup/backtest/status">Check status</a></noscript>
+  {% elif run and run.result %}
+  <h2>Backtest result ({{ run.days }} days)</h2>
+  <dl class="metrics">
+    <div class="metric"><dt>Total Profit</dt><dd>{{ "%+.2f"|format(run.result.profit) }} USDT ({{ "%+.2f"|format(run.result.profit_pct) }}%)</dd></div>
+    <div class="metric"><dt>Win Rate</dt><dd>{{ "%.2f"|format(run.result.win_rate) }}%</dd></div>
+    <div class="metric"><dt>Total Trades</dt><dd>{{ run.result.trades }}</dd></div>
+    <div class="metric"><dt>Max Drawdown</dt><dd>{{ "%.2f"|format(run.result.drawdown) }}%</dd></div>
+  </dl>
+  <h3>Pre-Live Verdict</h3>
+  <p>{{ run.result.verdict }} Past performance does not predict live results.</p>
+  {% endif %}
+</section>

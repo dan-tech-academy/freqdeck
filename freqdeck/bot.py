@@ -23,9 +23,22 @@ class BotAPI:
             state, UNREACHABLE
         )
 
-    async def command(self, command: str) -> None:
-        response = await self.client.post(f"{self.url}/{command}", auth=self.auth)
+    async def command(self, command: str, *, payload: dict | None = None) -> None:
+        response = await self.client.post(f"{self.url}/{command}", auth=self.auth, json=payload)
         response.raise_for_status()
+
+    async def emergency_stop(self, *, close_open: bool) -> list[str]:
+        failures = []
+        commands: list[tuple[str, str, dict | None]] = [("stopbuy", "pause new entries", None)]
+        if close_open:
+            commands.append(("forceexit", "request exits for open trades", {"tradeid": "all"}))
+        commands.append(("stop", "stop the bot", None))
+        for command, label, payload in commands:
+            try:
+                await self.command(command, payload=payload)
+            except httpx.HTTPError:
+                failures.append(label)
+        return failures
 
     async def frequi_tokens(self) -> dict[str, str]:
         response = await self.client.post(f"{self.url}/token/login", auth=self.auth)

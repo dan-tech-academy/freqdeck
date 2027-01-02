@@ -4,6 +4,7 @@
   <p aria-live="polite">Status: <strong>{{ bot_status }}</strong></p>
   {% if bot_error %}<p class="notice error" role="alert">{{ bot_error }}</p>{% endif %}
   {% if command_submitted %}<p class="notice" role="status">Command sent.</p>{% endif %}
+  {% if bot_message %}<p class="notice info" role="status">{{ bot_message }}</p>{% endif %}
   {% if bot_status in ["Stopped", "Running", "Paused"] %}
   {% set command = "stop" if bot_status in ["Running", "Paused"] else "start" %}
   <form action="/setup/bot/{{ command }}" method="post"
@@ -11,5 +12,16 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button class="primary" type="submit">{{ "Stop bot" if command == "stop" else "Start bot" }}</button>
   </form>
+  {% endif %}
+  {% if configured %}
+  <div id="emergency-controls" class="stack emergency-controls">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="checkbox"><input type="checkbox" name="close_open"> Also close open trades</label>
+    <p class="note">Stopping also stops the bot from managing open positions. Confirm any exit orders on your exchange.</p>
+    <button class="danger-button" type="button" hx-post="/setup/bot/kill"
+      hx-target="#bot-controls" hx-swap="outerHTML" hx-include="#emergency-controls"
+      hx-sync="#bot-controls:replace" hx-disabled-elt="this"
+      hx-confirm="Stop the bot? If you selected close open trades, this will submit exit orders.">Emergency Stop</button>
+  </div>
   {% endif %}
 </section>
