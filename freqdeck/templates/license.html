@@ -9,6 +9,7 @@
   {% if license %}
   <dl>
     <div><dt>Licensed to</dt><dd>{{ license.email }}</dd></div>
+    {% if license.key_preview %}<div><dt>License key</dt><dd>{{ license.key_preview }}</dd></div>{% endif %}
     <div><dt>Expiration</dt><dd>{{ license.expiry }}</dd></div>
   </dl>
   <form method="post">

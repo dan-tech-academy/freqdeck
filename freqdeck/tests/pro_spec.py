@@ -4,6 +4,7 @@ import json
 import re
 import stat
 import time
+from html.parser import HTMLParser
 from types import SimpleNamespace
 
 import httpx
@@ -15,6 +16,7 @@ from fastapi.testclient import TestClient
 from freqdeck import app as deck_app
 from freqdeck import license as deck_license
 from freqdeck.license import POLAR_VALIDATE, encode, sign_license, verify_license
+from freqdeck.secrets import mask_secret
 from freqdeck.settings import PRO_STRATEGIES, Settings
 from freqdeck.storage import read_config, read_json, write_config
 
@@ -33,7 +35,7 @@ def payload(**overrides):
     return {"tier": "pro", "email": EMAIL, "issued_at": 1, "expires_at": None} | overrides
 
 
-def client_factory(tmp_path, signing_key, *, organization="", benefit=""):
+def client_factory(tmp_path, signing_key, *, organization="", benefit="", admin="test-admin"):
     encryption_key = Fernet.generate_key().decode()
     backtest_dir = tmp_path / "backtest"
     backtest_dir.mkdir()
@@ -43,7 +45,7 @@ def client_factory(tmp_path, signing_key, *, organization="", benefit=""):
         backtest_dir=backtest_dir,
         backtest_key=encryption_key,
         session_key="unit-test",
-        admin_password="test-admin",
+        admin_password=admin,
         api_password="test-web",
         backtest_url="",
         tls=False,
@@ -53,6 +55,97 @@ def client_factory(tmp_path, signing_key, *, organization="", benefit=""):
         polar_benefit_id=benefit,
     )
     return TestClient(app, follow_redirects=False), encryption_key
+
+
+class PasswordFields(HTMLParser):
+    def __init__(self, response):
+        super().__init__()
+        assert response.status_code in {200, 422}
+        self.fields = {}
+        self.feed(response.text)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "input" and attrs.get("type") == "password":
+            self.fields[attrs["name"]] = attrs
+
+
+@pytest.mark.parametrize(
+    ("raw", "masked"),
+    [
+        ("", ""),
+        ("x", "*"),
+        ("xy", "**"),
+        ("xyz", "***"),
+        ("abcd", "ab****d"),
+        ("12345678", "12*****8"),
+        ("ab" + "x" * 30 + "z", "ab************z"),
+    ],
+)
+def test_mask_secret(raw, masked):
+    assert mask_secret(raw) == masked
+
+
+def test_admin_passwords_are_not_rendered(tmp_path, signing_key):
+    client, _ = client_factory(tmp_path, signing_key, admin=None)
+    with client:
+        page = client.get("/setup/init")
+        assert set(PasswordFields(page).fields) == {"password", "confirmation"}
+        attempted = "test-initial-password"
+        invalid = client.post(
+            "/setup/init",
+            data={"csrf": csrf(page), "password": attempted, "confirmation": "mismatch"},
+        )
+        assert invalid.status_code == 422 and attempted not in invalid.text
+
+
+def test_saved_credentials_are_only_rendered_masked(tmp_path, signing_key, upstream):
+    client, key = client_factory(tmp_path, signing_key)
+    trading = {
+        "api_key": "ab-key-private-z",
+        "api_secret": "cd-secret-private-y",
+        "passphrase": "ef-passphrase-private-x",
+    }
+    telegram = "12:abcdefghijklmnopqrstuvwxyz"
+    signed_key = sign_license(payload(), signing_key[0])
+    with client:
+        assert set(PasswordFields(client.get("/setup/login")).fields) == {"password"}
+        token = login(client)
+        empty = PasswordFields(client.get("/setup/trading")).fields
+        assert set(empty) == trading.keys()
+        assert all("placeholder" not in field for field in empty.values())
+        write_config(
+            tmp_path / "settings.enc",
+            key,
+            Settings(
+                revision="saved", telegram_token=telegram, telegram_chat_id="123", **trading
+            ).model_dump(mode="json"),
+        )
+        assert activate(client, token, signed_key).status_code == 303
+        for page in (client.get("/setup/trading"), set_trading(client, token, stake="0")):
+            fields = PasswordFields(page).fields
+            for name, secret in trading.items():
+                assert secret not in page.text
+                assert fields[name]["placeholder"] == f"Saved: {mask_secret(secret)}"
+                assert "value" not in fields[name]
+        for page in (
+            client.get("/setup/telegram"),
+            client.post(
+                "/setup/telegram",
+                data={
+                    "csrf": token,
+                    "telegram_token": "submitted-private",
+                    "telegram_chat_id": "oops",
+                },
+            ),
+        ):
+            fields = PasswordFields(page).fields
+            assert telegram not in page.text and "submitted-private" not in page.text
+            assert fields["telegram_token"]["placeholder"] == f"Saved: {mask_secret(telegram)}"
+        page = client.get("/setup/license")
+        assert set(PasswordFields(page).fields) == {"key"}
+        assert signed_key not in page.text and mask_secret(signed_key) in page.text
+        assert read_json(tmp_path / "license.json")["key_preview"] == mask_secret(signed_key)
 
 
 def csrf(response):
@@ -201,6 +294,9 @@ def test_polar_validation_fallback_and_errors(tmp_path, signing_key, upstream):
         assert EMAIL in client.get("/setup/license").text
         record = read_json(tmp_path / "license.json")
         assert record["source"] == "polar" and "key" not in record
+        page = client.get("/setup/license").text
+        assert "polar-demo" not in page and "po*******o" in page
+        assert record["key_preview"] == "po*******o"
 
 
 def test_polar_disabled_rejects_non_offline_key_without_network(tmp_path, signing_key, upstream):

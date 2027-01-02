@@ -39,7 +39,8 @@ def caddyfile(domain: str) -> str:
 }
 
 (backtest) {
-    handle /setup/frequi/backtest {
+    @backtest_bridge path /setup/frequi/backtest /setup/frequi/backtest/session
+    handle @backtest_bridge {
         reverse_proxy manager:8000
     }
     handle /setup/static/* {

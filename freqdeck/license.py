@@ -2,7 +2,7 @@ import base64
 import json
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -10,6 +10,7 @@ import httpx
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
+from .secrets import mask_secret
 from .storage import read_json, write_json
 
 
@@ -47,6 +48,7 @@ class License:
     email: str
     issued_at: int
     expires_at: int | None
+    key_preview: str = ""
 
     @property
     def expiry(self) -> str:
@@ -112,14 +114,20 @@ class LicenseStore:
         try:
             saved = read_json(self.path, {})
             if saved.get("source") == "offline":
-                return verify_license(saved["key"], self.public_key)
+                return replace(
+                    verify_license(saved["key"], self.public_key),
+                    key_preview=mask_secret(saved["key"]),
+                )
             if (
                 self.organization_id
                 and saved.get("source") == "polar"
                 and saved.get("organization_id") == self.organization_id
                 and (not self.benefit_id or saved.get("benefit_id") == self.benefit_id)
             ):
-                return parse_license(saved["payload"], require_email=False)
+                return replace(
+                    parse_license(saved["payload"], require_email=False),
+                    key_preview=saved.get("key_preview", ""),
+                )
         except (ValueError, KeyError, TypeError, AttributeError):
             return None
         return None
@@ -129,7 +137,7 @@ class LicenseStore:
             raise ValueError("Enter a valid license key.")
         if key.startswith(PREFIX):
             verify_license(key, self.public_key)
-            return {"source": "offline", "key": key}
+            return {"source": "offline", "key": key, "key_preview": mask_secret(key)}
         if not self.organization_id:
             raise ValueError("Enter an offline FreqDeck Pro license starting with FDPRO.")
         try:
@@ -171,6 +179,7 @@ class LicenseStore:
             "source": "polar",
             "organization_id": self.organization_id,
             "benefit_id": benefit_id,
+            "key_preview": mask_secret(key),
             "payload": payload,
         }
 

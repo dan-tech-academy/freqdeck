@@ -90,7 +90,7 @@ class Settings(BaseModel):
     def bot_name(self) -> str:
         """Return the bot name shown in FreqUI and checked by the monitor."""
         mode = "dry-run" if self.dry_run else "LIVE"
-        return f"FreqDeck · {EXCHANGES[self.exchange]} · {mode}"
+        return f"FreqDeck | {EXCHANGES[self.exchange]} | {mode}"
 
     def backtest_settings(self) -> dict:
         """Return sanitized settings with a revision derived from the backtest config."""
